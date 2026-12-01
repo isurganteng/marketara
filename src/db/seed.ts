@@ -275,6 +275,21 @@ const PERMISSIONS: PermissionSeed[] = [
     name: 'Delete wholesale records and manage supplier master data',
     module: 'wholesale',
   },
+  {
+    code: 'service:read',
+    name: 'View service categories, providers, listings, requests, and contracts',
+    module: 'service',
+  },
+  {
+    code: 'service:write',
+    name: 'Manage service listings, requests, quotes, contracts, and reviews',
+    module: 'service',
+  },
+  {
+    code: 'service:manage',
+    name: 'Delete service records and manage marketplace categories',
+    module: 'service',
+  },
 ];
 
 const MEMBER_PERMISSIONS = [
@@ -304,6 +319,9 @@ const MEMBER_PERMISSIONS = [
   'wholesale:read',
   'wholesale:write',
   'wholesale:manage',
+  'service:read',
+  'service:write',
+  'service:manage',
   'marketing:read',
   'marketing:write',
   'marketing:manage',
@@ -353,6 +371,7 @@ const ROLE_SEEDS: Array<{ code: string; name: string; description: string; permi
       'supply_chain:read',
       'logistics:read',
       'wholesale:read',
+      'service:read',
       'marketing:read',
       'crm:read',
       'business:read',

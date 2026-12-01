@@ -194,6 +194,10 @@
             <svg class="icon"><use href="#i-store"></use></svg>
             <span>Grosir</span>
           </button>
+          <button class="nav-item" type="button" data-view="services">
+            <svg class="icon"><use href="#i-spark"></use></svg>
+            <span>Layanan</span>
+          </button>
           <button class="nav-item" type="button" data-view="marketing">
             <svg class="icon"><use href="#i-store"></use></svg>
             <span>Pemasaran</span>
@@ -1962,6 +1966,136 @@
                 </div>
               </div>
               <div class="table-host" id="wh-orderitems-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+          </section>
+
+          <section class="view" id="view-services" hidden>
+            <div class="section-head">
+              <div>
+                <p class="panel-kicker">MKT-11 · Marketplace jasa bisnis</p>
+                <h2>Layanan</h2>
+                <p class="section-text">Kelola kategori, penyedia jasa, listing, paket, permintaan, penawaran, kontrak, dan ulasan.</p>
+              </div>
+              <div class="section-actions">
+                <button class="icon-button" id="refresh-sv-all" type="button" aria-label="Segarkan layanan" title="Segarkan">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card" data-tone="green">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-merchants"></use></svg></span><span class="stat-trend">Penyedia</span></div>
+                <p class="stat-label">Penyedia jasa</p>
+                <p class="stat-value" id="sv-stat-providers">-</p>
+                <p class="stat-sub">Terdaftar.</p>
+              </article>
+              <article class="stat-card" data-tone="blue">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-store"></use></svg></span><span class="stat-trend">Listing</span></div>
+                <p class="stat-label">Listing tayang</p>
+                <p class="stat-value" id="sv-stat-listings">-</p>
+                <p class="stat-sub">Status published.</p>
+              </article>
+              <article class="stat-card" data-tone="gold">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-receipt"></use></svg></span><span class="stat-trend">Permintaan</span></div>
+                <p class="stat-label">Permintaan aktif</p>
+                <p class="stat-value" id="sv-stat-requests">-</p>
+                <p class="stat-sub">Belum selesai.</p>
+              </article>
+              <article class="stat-card" data-tone="rose">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-shield"></use></svg></span><span class="stat-trend">Kontrak</span></div>
+                <p class="stat-label">Kontrak aktif</p>
+                <p class="stat-value" id="sv-stat-contracts">-</p>
+                <p class="stat-sub">Sedang berjalan.</p>
+              </article>
+            </div>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Listing</p><h3>Listing jasa</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-listing-count" hidden>0 listing</span>
+                  <button class="button button-primary button-sm" id="create-sv-listing-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Listing</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-listings-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Penyedia</p><h3>Penyedia jasa</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-provider-count" hidden>0 penyedia</span>
+                  <button class="button button-primary button-sm" id="create-sv-provider-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Penyedia</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-providers-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Kategori</p><h3>Kategori jasa</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-category-count" hidden>0 kategori</span>
+                  <button class="button button-primary button-sm" id="create-sv-category-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Kategori</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-categories-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Paket</p><h3>Paket layanan</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-package-count" hidden>0 paket</span>
+                  <button class="button button-primary button-sm" id="create-sv-package-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Paket</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-packages-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Permintaan</p><h3>Permintaan jasa</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-request-count" hidden>0 permintaan</span>
+                  <button class="button button-primary button-sm" id="create-sv-request-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Permintaan</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-requests-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Penawaran</p><h3>Penawaran penyedia</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-quote-count" hidden>0 penawaran</span>
+                  <button class="button button-primary button-sm" id="create-sv-quote-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Penawaran</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-quotes-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Kontrak</p><h3>Kontrak kerja</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-contract-count" hidden>0 kontrak</span>
+                  <button class="button button-primary button-sm" id="create-sv-contract-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Kontrak</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-contracts-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Ulasan</p><h3>Ulasan penyedia</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="sv-review-count" hidden>0 ulasan</span>
+                  <button class="button button-primary button-sm" id="create-sv-review-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Ulasan</button>
+                </div>
+              </div>
+              <div class="table-host" id="sv-reviews-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
             </article>
           </section>
 

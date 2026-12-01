@@ -15,6 +15,7 @@ const VIEW_TITLES = {
   'supply-chain': 'Rantai Pasok',
   logistics: 'Logistik',
   wholesale: 'Grosir',
+  services: 'Layanan',
   marketing: 'Pemasaran',
   crm: 'CRM',
   business: 'Bisnis',
@@ -312,6 +313,7 @@ const state = {
   governance: null,
   logistics: null,
   wholesale: null,
+  services: null,
   audit: null,
   pendingCount: 0,
   canWriteCommerce: false,
@@ -348,6 +350,8 @@ const state = {
   canManageLogistics: false,
   canWriteWholesale: false,
   canManageWholesale: false,
+  canWriteServices: false,
+  canManageServices: false,
   sequences: {
     overview: 0,
     markets: 0,
@@ -371,6 +375,7 @@ const state = {
     governance: 0,
     logistics: 0,
     wholesale: 0,
+    services: 0,
     audit: 0,
   },
   filters: {
@@ -704,6 +709,8 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('logistics:read');
   const canWholesale =
     permissions.includes('*') || permissions.includes('wholesale:read');
+  const canServices =
+    permissions.includes('*') || permissions.includes('service:read');
   state.canWriteCommerce = permissions.includes('*') || permissions.includes('commerce:write');
   state.canManageCommerce = permissions.includes('*') || permissions.includes('commerce:manage');
   state.canWritePayments = permissions.includes('*') || permissions.includes('payment:write');
@@ -752,6 +759,10 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('wholesale:write');
   state.canManageWholesale =
     permissions.includes('*') || permissions.includes('wholesale:manage');
+  state.canWriteServices =
+    permissions.includes('*') || permissions.includes('service:write');
+  state.canManageServices =
+    permissions.includes('*') || permissions.includes('service:manage');
   const commerceNav = $('[data-view="commerce"]');
   if (commerceNav) commerceNav.hidden = !canCommerce;
   const ordersNav = $('[data-view="orders"]');
@@ -788,6 +799,8 @@ function applyProfile(profile) {
   if (logisticsNav) logisticsNav.hidden = !canLogistics;
   const wholesaleNav = $('[data-view="wholesale"]');
   if (wholesaleNav) wholesaleNav.hidden = !canWholesale;
+  const servicesNav = $('[data-view="services"]');
+  if (servicesNav) servicesNav.hidden = !canServices;
   for (const selector of [
     '#create-mkt-campaign-button',
     '#create-mkt-promotion-button',
@@ -915,6 +928,19 @@ function applyProfile(profile) {
   ]) {
     const button = $(selector);
     if (button) button.hidden = !state.canWriteWholesale;
+  }
+  for (const selector of [
+    '#create-sv-listing-button',
+    '#create-sv-provider-button',
+    '#create-sv-category-button',
+    '#create-sv-package-button',
+    '#create-sv-request-button',
+    '#create-sv-quote-button',
+    '#create-sv-contract-button',
+    '#create-sv-review-button',
+  ]) {
+    const button = $(selector);
+    if (button) button.hidden = !state.canWriteServices;
   }
   for (const selector of [
     '#create-sc-supplier-button',
@@ -1110,6 +1136,7 @@ function loadView(view) {
   if (view === 'governance') return loadGovernance(true);
   if (view === 'logistics') return loadLogistics(true);
   if (view === 'wholesale') return loadWholesale(true);
+  if (view === 'services') return loadServices(true);
   if (view === 'audit') return loadAudit();
   return undefined;
 }
@@ -11015,6 +11042,17 @@ const BF_STATUS_LABELS = {
   finance: 'Keuangan',
   operations: 'Operasional',
   support: 'Dukungan',
+  business: 'Bisnis',
+  agency: 'Agensi',
+  freelancer: 'Freelancer',
+  pending_verification: 'Menunggu verifikasi',
+  fixed: 'Tetap',
+  package: 'Paket',
+  custom: 'Kustom',
+  quoted: 'Ditawar',
+  disputed: 'Sengketa',
+  terminated: 'Dihentikan',
+  hidden: 'Disembunyikan',
 };
 
 function bfStatus(value) {
@@ -11175,6 +11213,11 @@ async function bfLogisticsData() {
 async function bfWholesaleData() {
   if (!state.wholesale) await loadWholesale(true);
   return state.wholesale;
+}
+
+async function bfServicesData() {
+  if (!state.services) await loadServices(true);
+  return state.services;
 }
 
 /* ------------------------------- Bisnis ------------------------------- */
@@ -16582,6 +16625,810 @@ async function whRunAction(action, id) {
   }
 }
 
+/* ------------------------------- Layanan ------------------------------- */
+
+const SV_TABLES = [
+  '#sv-listings-table',
+  '#sv-providers-table',
+  '#sv-categories-table',
+  '#sv-packages-table',
+  '#sv-requests-table',
+  '#sv-quotes-table',
+  '#sv-contracts-table',
+  '#sv-reviews-table',
+];
+
+async function loadServices(force = false) {
+  const sequence = ++state.sequences.services;
+  if (!force && state.services) {
+    renderServices();
+    return;
+  }
+  for (const selector of SV_TABLES) {
+    const host = $(selector);
+    if (host) host.innerHTML = tableLoading(2);
+  }
+  try {
+    const results = await Promise.all([
+      api('/services/listings?limit=100'),
+      api('/services/providers?limit=100'),
+      api('/services/categories?limit=100'),
+      api('/services/packages?limit=100'),
+      api('/services/requests?limit=100'),
+      api('/services/quotes?limit=100'),
+      api('/services/contracts?limit=100'),
+      api('/services/reviews?limit=100'),
+      api('/merchants?limit=100'),
+    ]);
+    if (sequence !== state.sequences.services) return;
+    state.services = {
+      listings: results[0].data ?? [],
+      providers: results[1].data ?? [],
+      categories: results[2].data ?? [],
+      packages: results[3].data ?? [],
+      requests: results[4].data ?? [],
+      quotes: results[5].data ?? [],
+      contracts: results[6].data ?? [],
+      reviews: results[7].data ?? [],
+      merchants: results[8].data ?? [],
+    };
+    renderServices();
+  } catch (error) {
+    if (sequence !== state.sequences.services) return;
+    for (const selector of SV_TABLES) {
+      const host = $(selector);
+      if (host) host.innerHTML = errorState(error.message, 'data-sv-retry');
+    }
+    showToast('Gagal memuat layanan', error.message, 'error');
+  }
+}
+
+function renderServices() {
+  const data = state.services;
+  if (!data) return;
+  const published = data.listings.filter((row) => row.status === 'published').length;
+  const openRequests = data.requests.filter(
+    (row) => !['completed', 'cancelled'].includes(row.status),
+  ).length;
+  const activeContracts = data.contracts.filter((row) => row.status === 'active').length;
+
+  scSetText('#sv-stat-providers', formatNumber(data.providers.length));
+  scSetText('#sv-stat-listings', formatNumber(published));
+  scSetText('#sv-stat-requests', formatNumber(openRequests));
+  scSetText('#sv-stat-contracts', formatNumber(activeContracts));
+  scSetBadge('#sv-listing-count', data.listings.length, 'listing');
+  scSetBadge('#sv-provider-count', data.providers.length, 'penyedia');
+  scSetBadge('#sv-category-count', data.categories.length, 'kategori');
+  scSetBadge('#sv-package-count', data.packages.length, 'paket');
+  scSetBadge('#sv-request-count', data.requests.length, 'permintaan');
+  scSetBadge('#sv-quote-count', data.quotes.length, 'penawaran');
+  scSetBadge('#sv-contract-count', data.contracts.length, 'kontrak');
+  scSetBadge('#sv-review-count', data.reviews.length, 'ulasan');
+
+  scRenderTable(
+    '#sv-listings-table',
+    ['Listing', 'Penyedia', 'Kategori', 'Harga', 'Durasi', 'Status'],
+    data.listings,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td><span class="cell-main">${escapeHtml(row.providerName ?? '—')}</span><span class="cell-sub cell-muted">${escapeHtml(row.merchantName ?? '')}</span></td>
+        <td>${escapeHtml(row.categoryName ?? '—')}</td>
+        <td>${bfMoney(row.basePrice, row.currency)} <span class="cell-sub cell-muted">${escapeHtml(row.pricingType)}</span></td>
+        <td>${row.durationDays ? `${formatNumber(row.durationDays)} hari` : '—'}</td>
+        <td>${bfStatus(row.status)}${row.isFeatured ? ' · Unggulan' : ''}</td>
+      </tr>
+    `,
+    'Belum ada listing jasa',
+    'Buat listing agar penyedia dapat menerima permintaan.',
+  );
+
+  scRenderTable(
+    '#sv-providers-table',
+    ['Penyedia', 'Merchant', 'Tipe', 'Rating', 'Selesai', 'Status'],
+    data.providers,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${bfStatus(row.type)}</td>
+        <td>${escapeHtml(String(row.rating ?? '0'))}</td>
+        <td>${formatNumber(row.completedOrders)}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada penyedia jasa',
+    'Daftarkan penyedia jasa bisnis.',
+  );
+
+  scRenderTable(
+    '#sv-categories-table',
+    ['Kategori', 'Ikon', 'Urutan', 'Status'],
+    data.categories,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td class="cell-code">${escapeHtml(row.icon ?? '—')}</td>
+        <td>${formatNumber(row.sortOrder)}</td>
+        <td>${bfStatus(row.isActive ? 'active' : 'inactive')}</td>
+      </tr>
+    `,
+    'Belum ada kategori jasa',
+    'Kategori mengelompokkan listing jasa.',
+  );
+
+  scRenderTable(
+    '#sv-packages-table',
+    ['Paket', 'Listing', 'Harga', 'Durasi', 'Status'],
+    data.packages,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-muted">${(row.deliverables ?? []).length} deliverable</span></td>
+        <td>${escapeHtml(row.listingTitle ?? '—')}</td>
+        <td>${bfMoney(row.price)}</td>
+        <td>${row.durationDays ? `${formatNumber(row.durationDays)} hari` : '—'}</td>
+        <td>${bfStatus(row.isActive ? 'active' : 'inactive')}</td>
+      </tr>
+    `,
+    'Belum ada paket layanan',
+    'Paket memudahkan penyedia menawarkan cakupan kerja.',
+  );
+
+  scRenderTable(
+    '#sv-requests-table',
+    ['Permintaan', 'Pelanggan', 'Penyedia', 'Anggaran', 'Status', 'Aksi'],
+    data.requests,
+    (row) => {
+      const actions = [];
+      if (state.canWriteServices) {
+        if (row.status === 'draft') {
+          actions.push(
+            scButton('Ajukan', `data-sv-action="request-submit" data-sv-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (['accepted', 'in_progress'].includes(row.status)) {
+          actions.push(
+            scButton('Selesai', `data-sv-action="request-complete" data-sv-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (!['completed', 'cancelled'].includes(row.status)) {
+          actions.push(
+            scButton('Batal', `data-sv-action="request-cancel" data-sv-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      const budget =
+        row.budgetMin || row.budgetMax
+          ? `${bfMoney(row.budgetMin ?? '0', row.currency)} – ${bfMoney(row.budgetMax ?? '0', row.currency)}`
+          : '—';
+      return `
+        <tr>
+          <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-code">${escapeHtml(row.requestNumber)}</span></td>
+          <td>${escapeHtml(row.merchantName ?? '—')}</td>
+          <td>${escapeHtml(row.providerName ?? '—')}</td>
+          <td>${budget}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada permintaan jasa',
+    'Permintaan menghubungkan pelanggan dengan penyedia.',
+  );
+
+  scRenderTable(
+    '#sv-quotes-table',
+    ['Penawaran', 'Permintaan', 'Penyedia', 'Nilai', 'Status', 'Aksi'],
+    data.quotes,
+    (row) => {
+      const actions = [];
+      if (state.canWriteServices && ['pending', 'submitted'].includes(row.status)) {
+        actions.push(
+          scButton('Terima', `data-sv-action="quote-accept" data-sv-id="${escapeHtml(row.id)}"`),
+          scButton('Tolak', `data-sv-action="quote-reject" data-sv-id="${escapeHtml(row.id)}"`),
+        );
+      }
+      return `
+        <tr>
+          <td class="cell-code">${escapeHtml(row.quoteNumber)}</td>
+          <td><span class="cell-main">${escapeHtml(row.requestTitle ?? '—')}</span><span class="cell-sub cell-code">${escapeHtml(row.requestNumber ?? '')}</span></td>
+          <td>${escapeHtml(row.providerName ?? '—')}</td>
+          <td>${bfMoney(row.amount, row.currency)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada penawaran',
+    'Penyedia mengirim penawaran atas permintaan jasa.',
+  );
+
+  scRenderTable(
+    '#sv-contracts-table',
+    ['Kontrak', 'Penyedia', 'Nilai', 'Periode', 'Status', 'Aksi'],
+    data.contracts,
+    (row) => {
+      const actions = [];
+      if (state.canWriteServices) {
+        if (row.status === 'draft') {
+          actions.push(
+            scButton('Aktifkan', `data-sv-action="contract-activate" data-sv-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'active') {
+          actions.push(
+            scButton('Selesai', `data-sv-action="contract-complete" data-sv-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (['draft', 'active'].includes(row.status)) {
+          actions.push(
+            scButton('Hentikan', `data-sv-action="contract-terminate" data-sv-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-code">${escapeHtml(row.contractNumber)}</span></td>
+          <td>${escapeHtml(row.providerName ?? '—')}</td>
+          <td>${bfMoney(row.amount, row.currency)}</td>
+          <td class="cell-muted">${escapeHtml(row.startDate ? formatDate(row.startDate) : '—')} – ${escapeHtml(row.endDate ? formatDate(row.endDate) : '—')}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada kontrak jasa',
+    'Kontrak dibuat saat penawaran diterima atau secara manual.',
+  );
+
+  scRenderTable(
+    '#sv-reviews-table',
+    ['Penyedia', 'Pelanggan', 'Rating', 'Ulasan', 'Status'],
+    data.reviews,
+    (row) => `
+      <tr>
+        <td>${escapeHtml(row.providerName ?? '—')}</td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${escapeHtml(String(row.rating))}/5</td>
+        <td><span class="cell-main">${escapeHtml(row.title ?? '—')}</span><span class="cell-sub cell-muted">${escapeHtml(row.comment ?? '')}</span></td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada ulasan',
+    'Ulasan membantu kualitas penyedia jasa.',
+  );
+}
+
+function openSvListingModal(data) {
+  const activeProviders = data.providers.filter((row) => row.status === 'active');
+  bfFormModal({
+    title: 'Tambah listing jasa',
+    kicker: 'MKT-11 · Listing',
+    subtitle: 'Listing menentukan layanan yang dapat dipesan pelanggan.',
+    formId: 'sv-listing-form',
+    submitLabel: 'Simpan listing',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-listing-merchant">Merchant <span>*</span></label>
+        <select id="sv-listing-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-listing-provider">Penyedia <span>*</span></label>
+        <select id="sv-listing-provider" name="providerId" required>${bfNamedOptions(activeProviders, 'name', '', 'Pilih penyedia')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-listing-category">Kategori</label>
+        <select id="sv-listing-category" name="categoryId">${bfNamedOptions(data.categories, 'name', '', 'Tanpa kategori')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="sv-listing-title">Judul <span>*</span></label>
+        <input id="sv-listing-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field full">
+        <label for="sv-listing-description">Deskripsi</label>
+        <textarea id="sv-listing-description" name="description" rows="3"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="sv-listing-pricing">Model harga</label>
+        <select id="sv-listing-pricing" name="pricingType">${bfStatusOptions(['fixed', 'hourly', 'daily', 'package', 'custom'], 'fixed')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-listing-price">Harga dasar</label>
+        <input id="sv-listing-price" name="basePrice" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="sv-listing-duration">Durasi (hari)</label>
+        <input id="sv-listing-duration" name="durationDays" type="number" min="0" />
+      </div>
+      <div class="form-field">
+        <label for="sv-listing-status">Status</label>
+        <select id="sv-listing-status" name="status">${bfStatusOptions(['draft', 'published', 'paused', 'archived'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-listing-featured">Unggulan</label>
+        <select id="sv-listing-featured" name="isFeatured">${bfStatusOptions(['active', 'inactive'], 'inactive')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/listings', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          providerId: raw.providerId,
+          categoryId: bfOptional(raw.categoryId),
+          title: raw.title,
+          description: bfOptional(raw.description),
+          pricingType: raw.pricingType,
+          basePrice: bfOptional(raw.basePrice) ?? '0',
+          durationDays: bfNumber(raw.durationDays),
+          status: raw.status,
+          isFeatured: raw.isFeatured === 'active',
+        },
+      }),
+    success: async () => {
+      showToast('Listing dibuat', 'Listing jasa tersimpan.');
+      await loadServices(true);
+    },
+  });
+}
+
+function openSvProviderModal(data) {
+  bfFormModal({
+    title: 'Tambah penyedia jasa',
+    kicker: 'MKT-11 · Penyedia',
+    subtitle: 'Daftarkan penyedia jasa sebagai bagian dari merchant.',
+    formId: 'sv-provider-form',
+    submitLabel: 'Simpan penyedia',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-provider-merchant">Merchant <span>*</span></label>
+        <select id="sv-provider-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-provider-name">Nama <span>*</span></label>
+        <input id="sv-provider-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="sv-provider-type">Tipe</label>
+        <select id="sv-provider-type" name="type">${bfStatusOptions(['individual', 'business', 'agency', 'freelancer', 'cooperative'], 'business')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="sv-provider-description">Deskripsi</label>
+        <textarea id="sv-provider-description" name="description" rows="2"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="sv-provider-contact">Kontak</label>
+        <input id="sv-provider-contact" name="contactName" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="sv-provider-email">Email</label>
+        <input id="sv-provider-email" name="contactEmail" type="email" />
+      </div>
+      <div class="form-field">
+        <label for="sv-provider-phone">Telepon</label>
+        <input id="sv-provider-phone" name="contactPhone" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="sv-provider-city">Kota</label>
+        <input id="sv-provider-city" name="city" type="text" />
+      </div>
+      <div class="form-field full">
+        <label for="sv-provider-website">Website</label>
+        <input id="sv-provider-website" name="website" type="url" placeholder="https://..." />
+      </div>
+      <div class="form-field">
+        <label for="sv-provider-status">Status</label>
+        <select id="sv-provider-status" name="status">${bfStatusOptions(['pending_verification', 'active', 'inactive', 'suspended'], 'pending_verification')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/providers', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          name: raw.name,
+          type: raw.type,
+          description: bfOptional(raw.description),
+          contactName: bfOptional(raw.contactName),
+          contactEmail: bfOptional(raw.contactEmail),
+          contactPhone: bfOptional(raw.contactPhone),
+          city: bfOptional(raw.city),
+          website: bfOptional(raw.website),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Penyedia dibuat', 'Penyedia jasa tersimpan.');
+      await loadServices(true);
+    },
+  });
+}
+
+function openSvCategoryModal() {
+  bfFormModal({
+    title: 'Tambah kategori jasa',
+    kicker: 'MKT-11 · Kategori',
+    subtitle: 'Kategori berlaku global untuk seluruh marketplace jasa.',
+    formId: 'sv-category-form',
+    submitLabel: 'Simpan kategori',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-category-name">Nama <span>*</span></label>
+        <input id="sv-category-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field full">
+        <label for="sv-category-description">Deskripsi</label>
+        <textarea id="sv-category-description" name="description" rows="2"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="sv-category-icon">Ikon</label>
+        <input id="sv-category-icon" name="icon" type="text" placeholder="briefcase" />
+      </div>
+      <div class="form-field">
+        <label for="sv-category-sort">Urutan</label>
+        <input id="sv-category-sort" name="sortOrder" type="number" min="0" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="sv-category-active">Status</label>
+        <select id="sv-category-active" name="isActive">${bfStatusOptions(['active', 'inactive'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/categories', {
+        method: 'POST',
+        body: {
+          name: raw.name,
+          description: bfOptional(raw.description),
+          icon: bfOptional(raw.icon),
+          sortOrder: bfNumber(raw.sortOrder) ?? 0,
+          isActive: raw.isActive === 'active',
+        },
+      }),
+    success: async () => {
+      showToast('Kategori dibuat', 'Kategori jasa tersimpan.');
+      await loadServices(true);
+    },
+  });
+}
+
+function openSvPackageModal(data) {
+  bfFormModal({
+    title: 'Tambah paket layanan',
+    kicker: 'MKT-11 · Paket',
+    subtitle: 'Paket menetapkan harga dan deliverable untuk satu listing.',
+    formId: 'sv-package-form',
+    submitLabel: 'Simpan paket',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-package-listing">Listing <span>*</span></label>
+        <select id="sv-package-listing" name="listingId" required>${bfNamedOptions(data.listings, 'title', '', 'Pilih listing')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="sv-package-name">Nama paket <span>*</span></label>
+        <input id="sv-package-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="sv-package-price">Harga</label>
+        <input id="sv-package-price" name="price" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="sv-package-duration">Durasi (hari)</label>
+        <input id="sv-package-duration" name="durationDays" type="number" min="0" />
+      </div>
+      <div class="form-field full">
+        <label for="sv-package-deliverables">Deliverable</label>
+        <input id="sv-package-deliverables" name="deliverables" type="text" placeholder="Desain logo, Panduan merek" />
+        <small class="form-hint">Pisahkan dengan koma.</small>
+      </div>
+      <div class="form-field">
+        <label for="sv-package-active">Status</label>
+        <select id="sv-package-active" name="isActive">${bfStatusOptions(['active', 'inactive'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/packages', {
+        method: 'POST',
+        body: {
+          listingId: raw.listingId,
+          name: raw.name,
+          price: bfOptional(raw.price) ?? '0',
+          durationDays: bfNumber(raw.durationDays),
+          deliverables: (raw.deliverables || '')
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean),
+          isActive: raw.isActive === 'active',
+        },
+      }),
+    success: async () => {
+      showToast('Paket dibuat', 'Paket layanan tersimpan.');
+      await loadServices(true);
+    },
+  });
+}
+
+function openSvRequestModal(data) {
+  const activeProviders = data.providers.filter((row) => row.status === 'active');
+  const publishedListings = data.listings.filter((row) => row.status === 'published');
+  bfFormModal({
+    title: 'Buat permintaan jasa',
+    kicker: 'MKT-11 · Permintaan',
+    subtitle: 'Permintaan dapat langsung diajukan atau disimpan sebagai draft.',
+    formId: 'sv-request-form',
+    submitLabel: 'Simpan permintaan',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-request-merchant">Merchant pemohon <span>*</span></label>
+        <select id="sv-request-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-request-provider">Penyedia <span>*</span></label>
+        <select id="sv-request-provider" name="providerId" required>${bfNamedOptions(activeProviders, 'name', '', 'Pilih penyedia')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-request-listing">Listing</label>
+        <select id="sv-request-listing" name="listingId">${bfNamedOptions(publishedListings, 'title', '', 'Tanpa listing')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="sv-request-title">Judul <span>*</span></label>
+        <input id="sv-request-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field full">
+        <label for="sv-request-description">Deskripsi kebutuhan</label>
+        <textarea id="sv-request-description" name="description" rows="3"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="sv-request-budget-min">Anggaran min</label>
+        <input id="sv-request-budget-min" name="budgetMin" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field">
+        <label for="sv-request-budget-max">Anggaran maks</label>
+        <input id="sv-request-budget-max" name="budgetMax" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field">
+        <label for="sv-request-start">Mulai diharapkan</label>
+        <input id="sv-request-start" name="expectedStartDate" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="sv-request-status">Status</label>
+        <select id="sv-request-status" name="status">${bfStatusOptions(['draft', 'submitted'], 'draft')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/requests', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          providerId: raw.providerId,
+          listingId: bfOptional(raw.listingId),
+          title: raw.title,
+          description: bfOptional(raw.description),
+          budgetMin: bfOptional(raw.budgetMin),
+          budgetMax: bfOptional(raw.budgetMax),
+          expectedStartDate: bfOptional(raw.expectedStartDate),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Permintaan dibuat', 'Permintaan jasa tersimpan.');
+      await loadServices(true);
+    },
+  });
+}
+
+function openSvQuoteModal(data) {
+  const requestOptions = data.requests.filter(
+    (row) => !['completed', 'cancelled'].includes(row.status),
+  );
+  bfFormModal({
+    title: 'Tambah penawaran',
+    kicker: 'MKT-11 · Penawaran',
+    subtitle: 'Penawaran dikirim penyedia atas permintaan pelanggan.',
+    formId: 'sv-quote-form',
+    submitLabel: 'Simpan penawaran',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-quote-request">Permintaan <span>*</span></label>
+        <select id="sv-quote-request" name="requestId" required>${bfNamedOptions(requestOptions, 'title', '', 'Pilih permintaan')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-quote-amount">Nilai penawaran <span>*</span></label>
+        <input id="sv-quote-amount" name="amount" type="number" min="0" step="0.01" required />
+      </div>
+      <div class="form-field">
+        <label for="sv-quote-duration">Durasi (hari)</label>
+        <input id="sv-quote-duration" name="durationDays" type="number" min="0" />
+      </div>
+      <div class="form-field">
+        <label for="sv-quote-valid">Berlaku sampai</label>
+        <input id="sv-quote-valid" name="validUntil" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="sv-quote-status">Status</label>
+        <select id="sv-quote-status" name="status">${bfStatusOptions(['pending', 'submitted'], 'submitted')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="sv-quote-proposal">Proposal</label>
+        <textarea id="sv-quote-proposal" name="proposal" rows="3"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/quotes', {
+        method: 'POST',
+        body: {
+          requestId: raw.requestId,
+          amount: raw.amount,
+          durationDays: bfNumber(raw.durationDays),
+          validUntil: bfOptional(raw.validUntil),
+          status: raw.status,
+          proposal: bfOptional(raw.proposal),
+        },
+      }),
+    success: async () => {
+      showToast('Penawaran dibuat', 'Penawaran menunggu keputusan pelanggan.');
+      await loadServices(true);
+    },
+  });
+}
+
+function openSvContractModal(data) {
+  bfFormModal({
+    title: 'Buat kontrak jasa',
+    kicker: 'MKT-11 · Kontrak',
+    subtitle: 'Kontrak dapat dibuat manual atau otomatis saat penawaran diterima.',
+    formId: 'sv-contract-form',
+    submitLabel: 'Simpan kontrak',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-contract-merchant">Merchant <span>*</span></label>
+        <select id="sv-contract-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-contract-provider">Penyedia <span>*</span></label>
+        <select id="sv-contract-provider" name="providerId" required>${bfNamedOptions(data.providers, 'name', '', 'Pilih penyedia')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-contract-request">Permintaan</label>
+        <select id="sv-contract-request" name="requestId">${bfNamedOptions(data.requests, 'title', '', 'Tanpa permintaan')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="sv-contract-title">Judul <span>*</span></label>
+        <input id="sv-contract-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="sv-contract-amount">Nilai kontrak</label>
+        <input id="sv-contract-amount" name="amount" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="sv-contract-status">Status</label>
+        <select id="sv-contract-status" name="status">${bfStatusOptions(['draft', 'active'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-contract-start">Mulai</label>
+        <input id="sv-contract-start" name="startDate" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="sv-contract-end">Berakhir</label>
+        <input id="sv-contract-end" name="endDate" type="date" />
+      </div>
+      <div class="form-field full">
+        <label for="sv-contract-terms">Ketentuan</label>
+        <textarea id="sv-contract-terms" name="terms" rows="3"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/contracts', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          providerId: raw.providerId,
+          requestId: bfOptional(raw.requestId),
+          title: raw.title,
+          amount: bfOptional(raw.amount) ?? '0',
+          status: raw.status,
+          startDate: bfOptional(raw.startDate),
+          endDate: bfOptional(raw.endDate),
+          terms: bfOptional(raw.terms),
+        },
+      }),
+    success: async () => {
+      showToast('Kontrak dibuat', 'Kontrak kerja tersimpan.');
+      await loadServices(true);
+    },
+  });
+}
+
+function openSvReviewModal(data) {
+  bfFormModal({
+    title: 'Tambah ulasan',
+    kicker: 'MKT-11 · Ulasan',
+    subtitle: 'Ulasan diberikan pelanggan setelah layanan diterima.',
+    formId: 'sv-review-form',
+    submitLabel: 'Simpan ulasan',
+    fields: `
+      <div class="form-field full">
+        <label for="sv-review-merchant">Merchant <span>*</span></label>
+        <select id="sv-review-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-review-provider">Penyedia <span>*</span></label>
+        <select id="sv-review-provider" name="providerId" required>${bfNamedOptions(data.providers, 'name', '', 'Pilih penyedia')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-review-listing">Listing</label>
+        <select id="sv-review-listing" name="listingId">${bfNamedOptions(data.listings, 'title', '', 'Tanpa listing')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-review-request">Permintaan</label>
+        <select id="sv-review-request" name="requestId">${bfNamedOptions(data.requests, 'title', '', 'Tanpa permintaan')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-review-rating">Rating <span>*</span></label>
+        <select id="sv-review-rating" name="rating" required>${[1, 2, 3, 4, 5]
+          .map((value) => `<option value="${value}" ${value === 5 ? 'selected' : ''}>${value}</option>`)
+          .join('')}</select>
+      </div>
+      <div class="form-field">
+        <label for="sv-review-status">Status</label>
+        <select id="sv-review-status" name="status">${bfStatusOptions(['pending', 'published', 'hidden'], 'pending')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="sv-review-title">Judul</label>
+        <input id="sv-review-title" name="title" type="text" />
+      </div>
+      <div class="form-field full">
+        <label for="sv-review-comment">Komentar</label>
+        <textarea id="sv-review-comment" name="comment" rows="3"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/services/reviews', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          providerId: raw.providerId,
+          listingId: bfOptional(raw.listingId),
+          requestId: bfOptional(raw.requestId),
+          rating: bfNumber(raw.rating) ?? 5,
+          title: bfOptional(raw.title),
+          comment: bfOptional(raw.comment),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Ulasan dibuat', 'Ulasan penyedia tersimpan.');
+      await loadServices(true);
+    },
+  });
+}
+
+async function svRunAction(action, id) {
+  try {
+    if (action.startsWith('request-')) {
+      const map = { 'request-submit': 'submit', 'request-complete': 'complete', 'request-cancel': 'cancel' };
+      await api(`/services/requests/${id}/${map[action]}`, { method: 'POST', body: {} });
+      showToast('Permintaan diperbarui', 'Status permintaan jasa berubah.');
+    } else if (action === 'quote-accept') {
+      const result = await api(`/services/quotes/${id}/accept`, { method: 'POST', body: {} });
+      showToast('Penawaran diterima', `Kontrak ${result.data?.contractId ? 'dibuat otomatis' : 'terhubung'}.`);
+    } else if (action === 'quote-reject') {
+      await api(`/services/quotes/${id}/reject`, { method: 'POST', body: {} });
+      showToast('Penawaran ditolak', 'Penawaran ditandai ditolak.');
+    } else if (action.startsWith('contract-')) {
+      const map = {
+        'contract-activate': 'activate',
+        'contract-complete': 'complete',
+        'contract-terminate': 'terminate',
+      };
+      await api(`/services/contracts/${id}/${map[action]}`, { method: 'POST', body: {} });
+      showToast('Kontrak diperbarui', 'Status kontrak jasa berubah.');
+    }
+    await loadServices(true);
+  } catch (error) {
+    showToast('Aksi gagal', error.message, 'error');
+  }
+}
+
 /* -------------------------------- Events ------------------------------ */
 
 function bindEvents() {
@@ -17071,6 +17918,26 @@ function bindEvents() {
     });
   }
 
+  $('#refresh-sv-all')?.addEventListener('click', () => loadServices(true));
+  for (const [selector, open] of [
+    ['#create-sv-listing-button', openSvListingModal],
+    ['#create-sv-provider-button', openSvProviderModal],
+    ['#create-sv-category-button', openSvCategoryModal],
+    ['#create-sv-package-button', openSvPackageModal],
+    ['#create-sv-request-button', openSvRequestModal],
+    ['#create-sv-quote-button', openSvQuoteModal],
+    ['#create-sv-contract-button', openSvContractModal],
+    ['#create-sv-review-button', openSvReviewModal],
+  ]) {
+    $(selector)?.addEventListener('click', async () => {
+      try {
+        open(await bfServicesData());
+      } catch (error) {
+        showToast('Gagal memuat data pendukung', error.message, 'error');
+      }
+    });
+  }
+
   $('#audit-search').addEventListener(
     'input',
     debounce((event) => {
@@ -17207,6 +18074,11 @@ function bindEvents() {
       loadWholesale(true);
       return;
     }
+    const retrySv = event.target.closest('[data-sv-retry]');
+    if (retrySv) {
+      loadServices(true);
+      return;
+    }
 
     const intAction = event.target.closest('[data-int-action]');
     if (intAction) {
@@ -17246,6 +18118,11 @@ function bindEvents() {
     const whAction = event.target.closest('[data-wh-action]');
     if (whAction) {
       void whRunAction(whAction.dataset.whAction, whAction.dataset.whId);
+      return;
+    }
+    const svAction = event.target.closest('[data-sv-action]');
+    if (svAction) {
+      void svRunAction(svAction.dataset.svAction, svAction.dataset.svId);
       return;
     }
 

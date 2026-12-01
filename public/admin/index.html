@@ -206,6 +206,10 @@
             <svg class="icon"><use href="#i-merchants"></use></svg>
             <span>Afiliasi</span>
           </button>
+          <button class="nav-item" type="button" data-view="engagement">
+            <svg class="icon"><use href="#i-shield"></use></svg>
+            <span>Publik</span>
+          </button>
           <button class="nav-item" type="button" data-view="marketing">
             <svg class="icon"><use href="#i-store"></use></svg>
             <span>Pemasaran</span>
@@ -2375,6 +2379,169 @@
                 </div>
               </div>
               <div class="table-host" id="cc-payouts-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+          </section>
+
+          <section class="view" id="view-engagement" hidden>
+            <div class="section-head">
+              <div>
+                <p class="panel-kicker">SYS-09/10 · Komunitas &amp; integrasi pemerintah</p>
+                <h2>Publik</h2>
+                <p class="section-text">Kelola komunitas bisnis, konten, acara, keanggotaan, instansi pemerintah, program, pengajuan, laporan regulasi, dan perizinan.</p>
+              </div>
+              <div class="section-actions">
+                <button class="icon-button" id="refresh-eg-all" type="button" aria-label="Segarkan publik" title="Segarkan">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card" data-tone="green">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-merchants"></use></svg></span><span class="stat-trend">Komunitas</span></div>
+                <p class="stat-label">Grup komunitas</p>
+                <p class="stat-value" id="eg-stat-groups">-</p>
+                <p class="stat-sub">Aktif.</p>
+              </article>
+              <article class="stat-card" data-tone="blue">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-receipt"></use></svg></span><span class="stat-trend">Acara</span></div>
+                <p class="stat-label">Acara tayang</p>
+                <p class="stat-value" id="eg-stat-events">-</p>
+                <p class="stat-sub">Published/ongoing.</p>
+              </article>
+              <article class="stat-card" data-tone="gold">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-spark"></use></svg></span><span class="stat-trend">Pengajuan</span></div>
+                <p class="stat-label">Pengajuan aktif</p>
+                <p class="stat-value" id="eg-stat-applications">-</p>
+                <p class="stat-sub">Sedang diproses.</p>
+              </article>
+              <article class="stat-card" data-tone="rose">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-shield"></use></svg></span><span class="stat-trend">Izin</span></div>
+                <p class="stat-label">Izin aktif</p>
+                <p class="stat-value" id="eg-stat-licenses">-</p>
+                <p class="stat-sub">Berlaku.</p>
+              </article>
+            </div>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Komunitas</p><h3>Grup komunitas</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-group-count" hidden>0 grup</span>
+                  <button class="button button-primary button-sm" id="create-eg-group-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Grup</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-groups-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Anggota</p><h3>Anggota komunitas</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-member-count" hidden>0 anggota</span>
+                  <button class="button button-primary button-sm" id="create-eg-member-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Anggota</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-members-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Postingan</p><h3>Postingan komunitas</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-post-count" hidden>0 postingan</span>
+                  <button class="button button-primary button-sm" id="create-eg-post-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Postingan</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-posts-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Komentar</p><h3>Komentar</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-comment-count" hidden>0 komentar</span>
+                  <button class="button button-primary button-sm" id="create-eg-comment-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Komentar</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-comments-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Acara</p><h3>Acara komunitas</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-event-count" hidden>0 acara</span>
+                  <button class="button button-primary button-sm" id="create-eg-event-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Acara</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-events-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pendaftaran</p><h3>Pendaftaran acara</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-registration-count" hidden>0 pendaftaran</span>
+                  <button class="button button-primary button-sm" id="create-eg-registration-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pendaftaran</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-registrations-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Instansi</p><h3>Instansi pemerintah</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-agency-count" hidden>0 instansi</span>
+                  <button class="button button-primary button-sm" id="create-eg-agency-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Instansi</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-agencies-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Program</p><h3>Program pemerintah</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-program-count" hidden>0 program</span>
+                  <button class="button button-primary button-sm" id="create-eg-program-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Program</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-programs-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pengajuan</p><h3>Pengajuan program</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-application-count" hidden>0 pengajuan</span>
+                  <button class="button button-primary button-sm" id="create-eg-application-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pengajuan</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-applications-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Laporan</p><h3>Laporan regulasi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-report-count" hidden>0 laporan</span>
+                  <button class="button button-primary button-sm" id="create-eg-report-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Laporan</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-reports-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Perizinan</p><h3>Perizinan usaha</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="eg-license-count" hidden>0 izin</span>
+                  <button class="button button-primary button-sm" id="create-eg-license-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Izin</button>
+                </div>
+              </div>
+              <div class="table-host" id="eg-licenses-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
             </article>
           </section>
 

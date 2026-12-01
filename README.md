@@ -35,6 +35,7 @@ Fokus tahap ini adalah fondasi database dan API (Bagian 17 dokumen):
 28. **SYS-06** Data Governance & Security Management
 29. **SYS-07** Artificial Intelligence Management
 30. **SYS-08** Reporting & Data Warehouse Management
+31. **SYS-09/10** Community & Business Engagement serta Government Integration
 
 Stack: **Bun + Hono + Drizzle ORM + PostgreSQL + Zod**.
 
@@ -202,6 +203,7 @@ src/
     schema/services.ts      # 8 tabel jasa: kategori, penyedia, listing, paket, permintaan, penawaran, kontrak, ulasan
     schema/intelligence.ts  # 8 tabel intelijen: metrik, snapshot, dashboard, widget, insight, laporan, benchmark, prediksi
     schema/cross-commerce.ts # 9 tabel afiliasi: bundel, item, pesanan, program, afiliasi, pendaftaran, tautan, konversi, payout
+    schema/engagement.ts    # 11 tabel komunitas & pemerintah: grup, anggota, konten, acara, instansi, program, pengajuan, laporan, izin
     migrate.ts              # Migration runner
     seed.ts                 # Seed role/permission/reference
   lib/
@@ -319,6 +321,10 @@ src/
       index.ts              # Mount sub-route + requireAuth
       bundles.ts            # Bundel, item bundel, pesanan bundel
       affiliates.ts         # Program, afiliasi, pendaftaran, tautan, konversi, payout
+    engagement/             # Komunitas & integrasi pemerintah (SYS-09/10)
+      index.ts              # Mount sub-route + requireAuth
+      community.ts          # Grup, anggota, postingan, komentar, acara, pendaftaran
+      government.ts         # Instansi, program, pengajuan, laporan, perizinan
     reference.ts            # Master reference data
     audit.ts                # Audit log viewer
   services/auth.ts          # Session & profile service
@@ -344,6 +350,7 @@ docs/wholesale-database.md  # Detail desain database supplier & grosir (MKT-10)
 docs/services-database.md   # Detail desain database marketplace jasa (MKT-11)
 docs/intelligence-database.md # Detail desain dashboard pasar & intelijen (MKT-14/15)
 docs/cross-commerce-database.md # Detail desain commerce lintas merchant & afiliasi (MKT-16)
+docs/engagement-database.md # Detail desain komunitas & integrasi pemerintah (SYS-09/10)
 ```
 
 ---
@@ -1161,6 +1168,41 @@ Tidak memerlukan login. Hanya menampilkan storefront `published` milik merchant
 | POST | `/payouts/:id/pay` | `cross_commerce:write` | Selesaikan pembayaran |
 | POST | `/payouts/:id/reject` | `cross_commerce:write` | Tolak pembayaran |
 
+### Publik - `/api/v1/engagement` (SYS-09/10)
+
+| Method | Path | Permission | Fungsi |
+| --- | --- | --- | --- |
+| GET/POST | `/groups` | `community:read` / `community:write` | Daftar / buat grup komunitas |
+| GET/PATCH/DELETE | `/groups/:id` | `community:read` / `community:write` / `community:manage` | Detail (dengan postingan) / ubah / hapus |
+| GET/POST | `/members` | `community:read` / `community:write` | Daftar / tambah anggota |
+| PATCH/DELETE | `/members/:id` | `community:write` / `community:manage` | Ubah / hapus anggota |
+| GET/POST | `/posts` | `community:read` / `community:write` | Daftar / buat postingan |
+| PATCH/DELETE | `/posts/:id` | `community:write` / `community:manage` | Ubah / hapus postingan |
+| GET/POST | `/comments` | `community:read` / `community:write` | Daftar / tambah komentar |
+| PATCH/DELETE | `/comments/:id` | `community:write` / `community:manage` | Ubah / hapus komentar |
+| GET/POST | `/events` | `community:read` / `community:write` | Daftar / buat acara |
+| GET/PATCH/DELETE | `/events/:id` | `community:read` / `community:write` / `community:manage` | Detail (dengan pendaftaran) / ubah / hapus |
+| GET/POST | `/registrations` | `community:read` / `community:write` | Daftar / daftarkan peserta |
+| PATCH/DELETE | `/registrations/:id` | `community:write` / `community:manage` | Ubah / hapus pendaftaran |
+| GET/POST | `/agencies` | `government:read` / `government:write` | Daftar / tambah instansi |
+| PATCH/DELETE | `/agencies/:id` | `government:write` / `government:manage` | Ubah / hapus instansi |
+| GET/POST | `/programs` | `government:read` / `government:write` | Daftar / buat program |
+| GET/PATCH/DELETE | `/programs/:id` | `government:read` / `government:write` / `government:manage` | Detail / ubah / hapus program |
+| GET/POST | `/applications` | `government:read` / `government:write` | Daftar / buat pengajuan |
+| GET/PATCH | `/applications/:id` | `government:read` / `government:write` | Detail / ubah pengajuan |
+| POST | `/applications/:id/submit` | `government:write` | Ajukan program |
+| POST | `/applications/:id/review` | `government:write` | Tandai dalam peninjauan |
+| POST | `/applications/:id/approve` | `government:write` | Setujui pengajuan |
+| POST | `/applications/:id/reject` | `government:write` | Tolak pengajuan |
+| POST | `/applications/:id/disburse` | `government:write` | Cairkan bantuan |
+| GET/POST | `/reports` | `government:read` / `government:write` | Daftar / buat laporan regulasi |
+| GET/PATCH | `/reports/:id` | `government:read` / `government:write` | Detail / ubah laporan |
+| POST | `/reports/:id/submit` | `government:write` | Kirim laporan |
+| POST | `/reports/:id/accept` | `government:write` | Terima laporan |
+| POST | `/reports/:id/reject` | `government:write` | Tolak laporan |
+| GET/POST | `/licenses` | `government:read` / `government:write` | Daftar / tambah perizinan |
+| PATCH/DELETE | `/licenses/:id` | `government:write` / `government:manage` | Ubah / hapus perizinan |
+
 ### Reference & Audit
 
 | Method | Path | Permission |
@@ -1178,8 +1220,8 @@ Tidak memerlukan login. Hanya menampilkan storefront `published` milik merchant
 | Role | Ringkasan akses |
 | --- | --- |
 | `platform_admin` | Wildcard `*` (semua akses) |
-| `market_admin` | Kelola pasar/okupansi, verifikasi merchant, master katalog, kanal commerce, lihat pembayaran, lihat POS, lihat inventori, lihat rantai pasok, lihat logistik, lihat grosir, lihat layanan, lihat intelijen, lihat afiliasi, lihat pemasaran & CRM, lihat bisnis & pendanaan, lihat integrasi/notifikasi/konfigurasi/AI/analitik, lihat tata kelola, lihat audit |
-| `member` | Buat organisasi, kelola merchant/toko/produk/storefront miliknya, belanja, kelola pembayaran/refund merchant, kelola POS, inventori, rantai pasok, logistik, grosir, layanan, intelijen, afiliasi, pemasaran & CRM, bisnis, serta pendanaan merchant |
+| `market_admin` | Kelola pasar/okupansi, verifikasi merchant, master katalog, kanal commerce, lihat pembayaran, lihat POS, lihat inventori, lihat rantai pasok, lihat logistik, lihat grosir, lihat layanan, lihat intelijen, lihat afiliasi, lihat komunitas & pemerintah, lihat pemasaran & CRM, lihat bisnis & pendanaan, lihat integrasi/notifikasi/konfigurasi/AI/analitik, lihat tata kelola, lihat audit |
+| `member` | Buat organisasi, kelola merchant/toko/produk/storefront miliknya, belanja, kelola pembayaran/refund merchant, kelola POS, inventori, rantai pasok, logistik, grosir, layanan, intelijen, afiliasi, komunitas & pemerintah, pemasaran & CRM, bisnis, serta pendanaan merchant |
 
 Permission yang tersedia: `user:read`, `user:write`, `role:manage`,
 `organization:read`, `organization:write`, `organization:member:manage`,
@@ -1202,7 +1244,9 @@ Permission yang tersedia: `user:read`, `user:write`, `role:manage`,
 `wholesale:manage`, `service:read`, `service:write`,
 `service:manage`, `intelligence:read`, `intelligence:write`,
 `intelligence:manage`, `cross_commerce:read`, `cross_commerce:write`,
-`cross_commerce:manage`, `audit:read`.
+`cross_commerce:manage`, `community:read`, `community:write`,
+`community:manage`, `government:read`, `government:write`,
+`government:manage`, `audit:read`.
 
 ### Model otorisasi
 
@@ -1305,6 +1349,9 @@ Satu database PostgreSQL dengan schema logis:
 - `cross_commerce` — bundel lintas merchant, item bundel, pesanan bundel,
   program afiliasi, afiliasi, pendaftaran, tautan, konversi, dan pembayaran
   komisi (9 tabel).
+- `engagement` — grup komunitas, anggota, postingan, komentar, acara,
+  pendaftaran acara, instansi pemerintah, program, pengajuan, laporan regulasi,
+  dan perizinan usaha (11 tabel).
 
 Detail tabel, relasi, enum, dan keputusan desain ada di
 [`docs/core-database.md`](docs/core-database.md),
@@ -1322,8 +1369,9 @@ Detail tabel, relasi, enum, dan keputusan desain ada di
 [`docs/logistics-database.md`](docs/logistics-database.md),
 [`docs/wholesale-database.md`](docs/wholesale-database.md),
 [`docs/services-database.md`](docs/services-database.md),
-[`docs/intelligence-database.md`](docs/intelligence-database.md), dan
-[`docs/cross-commerce-database.md`](docs/cross-commerce-database.md).
+[`docs/intelligence-database.md`](docs/intelligence-database.md),
+[`docs/cross-commerce-database.md`](docs/cross-commerce-database.md), dan
+[`docs/engagement-database.md`](docs/engagement-database.md).
 
 Migration SQL: `drizzle/0000_*.sql` (core), `drizzle/0001_*.sql` (catalog),
 `drizzle/0002_*.sql` (commerce), `drizzle/0003_*.sql` (order),
@@ -1336,7 +1384,8 @@ pendanaan), `drizzle/0010_*.sql` (platform & analitik),
 `drizzle/0013_*.sql` (supplier & grosir), dan
 `drizzle/0014_*.sql` (marketplace jasa), dan
 `drizzle/0015_*.sql` (dashboard pasar & intelijen), dan
-`drizzle/0016_*.sql` (commerce lintas merchant & afiliasi).
+`drizzle/0016_*.sql` (commerce lintas merchant & afiliasi), dan
+`drizzle/0017_*.sql` (komunitas & integrasi pemerintah).
 
 ---
 
@@ -1372,7 +1421,9 @@ pendanaan), `drizzle/0010_*.sql` (platform & analitik),
   pesanan grosir, dan kategori/penyedia/listing/paket/permintaan/penawaran/
   kontrak/ulasan layanan, serta metrik/snapshot/dashboard/widget/insight/
   laporan/benchmark/prediksi intelijen, dan bundel/item/pesanan/program/
-  afiliasi/pendaftaran/tautan/konversi/payout lintas merchant).
+  afiliasi/pendaftaran/tautan/konversi/payout lintas merchant, serta
+  grup/anggota/postingan/komentar/acara/pendaftaran komunitas dan
+  instansi/program/pengajuan/laporan/izin pemerintah).
 - Belum termasuk: email verification, MFA, refresh token, rate limiting.
   Semua ini masuk roadmap SYS-01 dan pengembangan SYS-06 lanjutan.
 
@@ -1388,6 +1439,7 @@ Management**, **MKT-09 Logistics, Delivery & Driver Management**,
 **MKT-11 Business Services Marketplace**,
 **MKT-14/15 Market Management Dashboard & Data Intelligence**,
 **MKT-16 Cross-Merchant Commerce & Affiliate Ecosystem**,
+**SYS-09/10 Community & Business Engagement serta Government Integration**,
 **SCM-01/SCM-02 Supply Chain & Fulfillment**,
 **MKT-12/MKT-13 Digital Marketing & CRM**, **2MD-01 sampai 2MD-05
 Business, Funding & Financing**, dan **SYS-03/04/05/06/07/08 Platform,
@@ -1411,7 +1463,10 @@ mencakup definisi metrik, snapshot historis, dashboard dan widget, insight
 pasar, laporan berkala, benchmark kohort, serta prediksi metrik dengan rentang
 keyakinan. MKT-16 mencakup bundel lintas merchant beserta item dan pesanannya,
 program afiliasi, direktori afiliasi, pendaftaran, tautan pelacakan, konversi
-komisi otomatis, dan pembayaran komisi. SCM-01 mencakup supplier, permintaan pembelian, penawaran vendor,
+komisi otomatis, dan pembayaran komisi. SYS-09 mencakup grup komunitas,
+anggota, postingan, komentar, acara, dan pendaftaran acara. SYS-10 mencakup
+instansi pemerintah, program bantuan, pengajuan dengan alur persetujuan,
+laporan regulasi, dan perizinan usaha. SCM-01 mencakup supplier, permintaan pembelian, penawaran vendor,
 purchase order, approval, penerimaan barang, dan grup pembelian kolektif.
 SCM-02 mencakup warehouse receipt, put-away, alokasi, picking, packing,
 pengiriman, retur gudang, dan riwayat status fulfillment. MKT-12 mencakup
@@ -1439,13 +1494,12 @@ SYS-06 mencakup klasifikasi data, consent, kebijakan akses, log akses, retensi,
 insiden keamanan, dan permintaan privasi. Dashboard admin memiliki menu
 **Commerce**, **Pesanan**, **Pembayaran**,
 **POS**, **Inventori**, **Rantai Pasok**, **Logistik**, **Grosir**,
-**Layanan**, **Intelijen**, **Afiliasi**, **Pemasaran**, **CRM**,
+**Layanan**, **Intelijen**, **Afiliasi**, **Publik**, **Pemasaran**, **CRM**,
 **Bisnis**, **Pendanaan**, **Integrasi**, **Notifikasi**, **Konfigurasi**, **AI**,
-**Analitik**, **Tata Kelola**, dan **Audit Log**. Urutan berikutnya:
-
-1. **SYS-09/10** Community & Business Engagement serta Government Integration.
+**Analitik**, **Tata Kelola**, dan **Audit Log**. Seluruh modul pada daftar
+awal sudah diimplementasikan.
 
 Schema PostgreSQL sudah disiapkan untuk ditambah per domain (`catalog`,
 `commerce`, `payment`, `inventory`, `supply_chain`, `marketing`, `business`,
 `funding`, `analytics`, `platform`, `governance`, `logistics`, `wholesale`,
-`services`, `intelligence`, `cross_commerce`, `community`, `government`).
+`services`, `intelligence`, `cross_commerce`, `engagement`).

@@ -27,6 +27,7 @@ import { wholesaleRoutesIndex } from './routes/wholesale';
 import { serviceRoutesIndex } from './routes/services';
 import { intelligenceRoutesIndex } from './routes/intelligence';
 import { crossCommerceRoutesIndex } from './routes/cross-commerce';
+import { engagementRoutesIndex } from './routes/engagement';
 import { marketRoutes } from './routes/markets';
 import { merchantRoutes } from './routes/merchants';
 import { organizationRoutes } from './routes/organizations';
@@ -101,6 +102,7 @@ app.route('/api/v1/wholesale', wholesaleRoutesIndex);
 app.route('/api/v1/services', serviceRoutesIndex);
 app.route('/api/v1/intelligence', intelligenceRoutesIndex);
 app.route('/api/v1/cross-commerce', crossCommerceRoutesIndex);
+app.route('/api/v1/engagement', engagementRoutesIndex);
 app.route('/api/v1/reference', referenceRoutes);
 app.route('/api/v1/audit-logs', auditRoutes);
 

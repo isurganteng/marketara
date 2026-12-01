@@ -18,6 +18,7 @@ const VIEW_TITLES = {
   services: 'Layanan',
   intelligence: 'Intelijen',
   'cross-commerce': 'Afiliasi',
+  engagement: 'Publik',
   marketing: 'Pemasaran',
   crm: 'CRM',
   business: 'Bisnis',
@@ -318,6 +319,7 @@ const state = {
   services: null,
   intelligence: null,
   crossCommerce: null,
+  engagement: null,
   audit: null,
   pendingCount: 0,
   canWriteCommerce: false,
@@ -360,6 +362,8 @@ const state = {
   canManageIntelligence: false,
   canWriteCrossCommerce: false,
   canManageCrossCommerce: false,
+  canWriteEngagement: false,
+  canManageEngagement: false,
   sequences: {
     overview: 0,
     markets: 0,
@@ -386,6 +390,7 @@ const state = {
     services: 0,
     intelligence: 0,
     crossCommerce: 0,
+    engagement: 0,
     audit: 0,
   },
   filters: {
@@ -725,6 +730,10 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('intelligence:read');
   const canCrossCommerce =
     permissions.includes('*') || permissions.includes('cross_commerce:read');
+  const canEngagement =
+    permissions.includes('*') ||
+    permissions.includes('community:read') ||
+    permissions.includes('government:read');
   state.canWriteCommerce = permissions.includes('*') || permissions.includes('commerce:write');
   state.canManageCommerce = permissions.includes('*') || permissions.includes('commerce:manage');
   state.canWritePayments = permissions.includes('*') || permissions.includes('payment:write');
@@ -785,6 +794,14 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('cross_commerce:write');
   state.canManageCrossCommerce =
     permissions.includes('*') || permissions.includes('cross_commerce:manage');
+  state.canWriteEngagement =
+    permissions.includes('*') ||
+    permissions.includes('community:write') ||
+    permissions.includes('government:write');
+  state.canManageEngagement =
+    permissions.includes('*') ||
+    permissions.includes('community:manage') ||
+    permissions.includes('government:manage');
   const commerceNav = $('[data-view="commerce"]');
   if (commerceNav) commerceNav.hidden = !canCommerce;
   const ordersNav = $('[data-view="orders"]');
@@ -827,6 +844,8 @@ function applyProfile(profile) {
   if (intelligenceNav) intelligenceNav.hidden = !canIntelligence;
   const crossCommerceNav = $('[data-view="cross-commerce"]');
   if (crossCommerceNav) crossCommerceNav.hidden = !canCrossCommerce;
+  const engagementNav = $('[data-view="engagement"]');
+  if (engagementNav) engagementNav.hidden = !canEngagement;
   for (const selector of [
     '#create-mkt-campaign-button',
     '#create-mkt-promotion-button',
@@ -994,6 +1013,22 @@ function applyProfile(profile) {
   ]) {
     const button = $(selector);
     if (button) button.hidden = !state.canWriteCrossCommerce;
+  }
+  for (const selector of [
+    '#create-eg-group-button',
+    '#create-eg-member-button',
+    '#create-eg-post-button',
+    '#create-eg-comment-button',
+    '#create-eg-event-button',
+    '#create-eg-registration-button',
+    '#create-eg-agency-button',
+    '#create-eg-program-button',
+    '#create-eg-application-button',
+    '#create-eg-report-button',
+    '#create-eg-license-button',
+  ]) {
+    const button = $(selector);
+    if (button) button.hidden = !state.canWriteEngagement;
   }
   for (const selector of [
     '#create-sc-supplier-button',
@@ -1192,6 +1227,7 @@ function loadView(view) {
   if (view === 'services') return loadServices(true);
   if (view === 'intelligence') return loadIntelligence(true);
   if (view === 'cross-commerce') return loadCrossCommerce(true);
+  if (view === 'engagement') return loadEngagement(true);
   if (view === 'audit') return loadAudit();
   return undefined;
 }
@@ -11134,6 +11170,32 @@ const BF_STATUS_LABELS = {
   bundle: 'Bundel',
   tiered: 'Bertingkat',
   ended: 'Berakhir',
+  community: 'Komunitas',
+  association: 'Asosiasi',
+  forum: 'Forum',
+  program: 'Program',
+  announcement: 'Pengumuman',
+  discussion: 'Diskusi',
+  question: 'Pertanyaan',
+  event: 'Acara',
+  visible: 'Tampil',
+  workshop: 'Lokakarya',
+  training: 'Pelatihan',
+  bazaar: 'Bazar',
+  webinar: 'Webinar',
+  registered: 'Terdaftar',
+  attended: 'Hadir',
+  no_show: 'Tidak hadir',
+  national: 'Nasional',
+  provincial: 'Provinsi',
+  city: 'Kota',
+  district: 'Kabupaten',
+  subsidy: 'Subsidi',
+  licensing: 'Perizinan',
+  disbursed: 'Dicairkan',
+  permit: 'Izin',
+  food_safety: 'Keamanan pangan',
+  environment: 'Lingkungan',
 };
 
 function bfStatus(value) {
@@ -11309,6 +11371,11 @@ async function bfIntelligenceData() {
 async function bfCrossCommerceData() {
   if (!state.crossCommerce) await loadCrossCommerce(true);
   return state.crossCommerce;
+}
+
+async function bfEngagementData() {
+  if (!state.engagement) await loadEngagement(true);
+  return state.engagement;
 }
 
 /* ------------------------------- Bisnis ------------------------------- */
@@ -19098,6 +19165,953 @@ async function ccRunAction(action, id) {
   }
 }
 
+/* ------------------------------- Publik -------------------------------- */
+
+const EG_TABLES = [
+  '#eg-groups-table',
+  '#eg-members-table',
+  '#eg-posts-table',
+  '#eg-comments-table',
+  '#eg-events-table',
+  '#eg-registrations-table',
+  '#eg-agencies-table',
+  '#eg-programs-table',
+  '#eg-applications-table',
+  '#eg-reports-table',
+  '#eg-licenses-table',
+];
+
+async function loadEngagement(force = false) {
+  const sequence = ++state.sequences.engagement;
+  if (!force && state.engagement) {
+    renderEngagement();
+    return;
+  }
+  for (const selector of EG_TABLES) {
+    const host = $(selector);
+    if (host) host.innerHTML = tableLoading(2);
+  }
+  try {
+    const results = await Promise.all([
+      api('/engagement/groups?limit=100'),
+      api('/engagement/members?limit=100'),
+      api('/engagement/posts?limit=100'),
+      api('/engagement/comments?limit=100'),
+      api('/engagement/events?limit=100'),
+      api('/engagement/registrations?limit=100'),
+      api('/engagement/agencies?limit=100'),
+      api('/engagement/programs?limit=100'),
+      api('/engagement/applications?limit=100'),
+      api('/engagement/reports?limit=100'),
+      api('/engagement/licenses?limit=100'),
+      api('/merchants?limit=100'),
+      api('/markets?limit=100'),
+    ]);
+    if (sequence !== state.sequences.engagement) return;
+    state.engagement = {
+      groups: results[0].data ?? [],
+      members: results[1].data ?? [],
+      posts: results[2].data ?? [],
+      comments: results[3].data ?? [],
+      events: results[4].data ?? [],
+      registrations: results[5].data ?? [],
+      agencies: results[6].data ?? [],
+      programs: results[7].data ?? [],
+      applications: results[8].data ?? [],
+      reports: results[9].data ?? [],
+      licenses: results[10].data ?? [],
+      merchants: results[11].data ?? [],
+      markets: results[12].data ?? [],
+    };
+    renderEngagement();
+  } catch (error) {
+    if (sequence !== state.sequences.engagement) return;
+    for (const selector of EG_TABLES) {
+      const host = $(selector);
+      if (host) host.innerHTML = errorState(error.message, 'data-eg-retry');
+    }
+    showToast('Gagal memuat publik', error.message, 'error');
+  }
+}
+
+function egOwner(row) {
+  return row.marketName ?? row.merchantName ?? '—';
+}
+
+function renderEngagement() {
+  const data = state.engagement;
+  if (!data) return;
+  const activeGroups = data.groups.filter((row) => row.status === 'active').length;
+  const liveEvents = data.events.filter((row) =>
+    ['published', 'ongoing'].includes(row.status),
+  ).length;
+  const activeApplications = data.applications.filter((row) =>
+    ['submitted', 'under_review'].includes(row.status),
+  ).length;
+  const activeLicenses = data.licenses.filter((row) => row.status === 'active').length;
+
+  scSetText('#eg-stat-groups', formatNumber(activeGroups));
+  scSetText('#eg-stat-events', formatNumber(liveEvents));
+  scSetText('#eg-stat-applications', formatNumber(activeApplications));
+  scSetText('#eg-stat-licenses', formatNumber(activeLicenses));
+  scSetBadge('#eg-group-count', data.groups.length, 'grup');
+  scSetBadge('#eg-member-count', data.members.length, 'anggota');
+  scSetBadge('#eg-post-count', data.posts.length, 'postingan');
+  scSetBadge('#eg-comment-count', data.comments.length, 'komentar');
+  scSetBadge('#eg-event-count', data.events.length, 'acara');
+  scSetBadge('#eg-registration-count', data.registrations.length, 'pendaftaran');
+  scSetBadge('#eg-agency-count', data.agencies.length, 'instansi');
+  scSetBadge('#eg-program-count', data.programs.length, 'program');
+  scSetBadge('#eg-application-count', data.applications.length, 'pengajuan');
+  scSetBadge('#eg-report-count', data.reports.length, 'laporan');
+  scSetBadge('#eg-license-count', data.licenses.length, 'izin');
+
+  scRenderTable(
+    '#eg-groups-table',
+    ['Grup', 'Tipe', 'Pemilik', 'Anggota', 'Status'],
+    data.groups,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${bfStatus(row.type)}</td>
+        <td>${escapeHtml(egOwner(row))}</td>
+        <td>${formatNumber(row.memberCount)}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada grup komunitas',
+    'Grup komunitas menghimpun pedagang dan mitra.',
+  );
+
+  scRenderTable(
+    '#eg-members-table',
+    ['Anggota', 'Grup', 'Peran', 'Status', 'Bergabung'],
+    data.members,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.userName ?? row.merchantName ?? '—')}</span></td>
+        <td>${escapeHtml(row.groupName ?? '—')}</td>
+        <td>${bfStatus(row.role)}</td>
+        <td>${bfStatus(row.status)}</td>
+        <td class="cell-muted">${escapeHtml(formatDateTime(row.joinedAt))}</td>
+      </tr>
+    `,
+    'Belum ada anggota',
+    'Anggota dapat berupa pengguna atau merchant.',
+  );
+
+  scRenderTable(
+    '#eg-posts-table',
+    ['Postingan', 'Grup', 'Tipe', 'Status', 'Ditulis'],
+    data.posts,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-muted">${escapeHtml(row.authorName ?? '')}</span></td>
+        <td>${escapeHtml(row.groupName ?? '—')}</td>
+        <td>${bfStatus(row.type)}</td>
+        <td>${bfStatus(row.status)}${row.isPinned ? ' · Disematkan' : ''}</td>
+        <td class="cell-muted">${escapeHtml(formatDateTime(row.createdAt))}</td>
+      </tr>
+    `,
+    'Belum ada postingan',
+    'Bagikan pengumuman dan diskusi komunitas.',
+  );
+
+  scRenderTable(
+    '#eg-comments-table',
+    ['Komentar', 'Postingan', 'Penulis', 'Status'],
+    data.comments,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.content.slice(0, 80))}</span></td>
+        <td>${escapeHtml(row.postTitle ?? '—')}</td>
+        <td>${escapeHtml(row.authorName ?? '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada komentar',
+    'Komentar membangun diskusi antaranggota.',
+  );
+
+  scRenderTable(
+    '#eg-events-table',
+    ['Acara', 'Grup', 'Tipe', 'Mulai', 'Status'],
+    data.events,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-muted">${escapeHtml(row.location ?? '')}</span></td>
+        <td>${escapeHtml(row.groupName ?? row.merchantName ?? '—')}</td>
+        <td>${bfStatus(row.eventType)}</td>
+        <td class="cell-muted">${escapeHtml(formatDateTime(row.startsAt))}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada acara',
+    'Acara komunitas mendorong kolaborasi bisnis.',
+  );
+
+  scRenderTable(
+    '#eg-registrations-table',
+    ['Pendaftar', 'Acara', 'Status', 'Terdaftar'],
+    data.registrations,
+    (row) => `
+      <tr>
+        <td>${escapeHtml(row.userName ?? row.merchantName ?? '—')}</td>
+        <td>${escapeHtml(row.eventTitle ?? '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+        <td class="cell-muted">${escapeHtml(formatDateTime(row.registeredAt))}</td>
+      </tr>
+    `,
+    'Belum ada pendaftaran acara',
+    'Pendaftaran mencatat peserta acara komunitas.',
+  );
+
+  scRenderTable(
+    '#eg-agencies-table',
+    ['Instansi', 'Level', 'Sektor', 'Kontak', 'Status'],
+    data.agencies,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${bfStatus(row.level)}</td>
+        <td>${escapeHtml(row.sector ?? '—')}</td>
+        <td class="cell-muted">${escapeHtml(row.contactEmail ?? row.contactPhone ?? '—')}</td>
+        <td>${bfStatus(row.isActive ? 'active' : 'inactive')}</td>
+      </tr>
+    `,
+    'Belum ada instansi',
+    'Daftarkan instansi pemerintah mitra.',
+  );
+
+  scRenderTable(
+    '#eg-programs-table',
+    ['Program', 'Instansi', 'Tipe', 'Anggaran', 'Periode', 'Status'],
+    data.programs,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.agencyName ?? '—')}</td>
+        <td>${bfStatus(row.programType)}</td>
+        <td>${bfMoney(row.budget, row.currency)}</td>
+        <td class="cell-muted">${escapeHtml(row.openAt ? formatDate(row.openAt) : '—')} – ${escapeHtml(row.closeAt ? formatDate(row.closeAt) : '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada program pemerintah',
+    'Program bantuan dan pelatihan pemerintah.',
+  );
+
+  scRenderTable(
+    '#eg-applications-table',
+    ['Pengajuan', 'Program', 'Merchant', 'Status', 'Disetujui', 'Aksi'],
+    data.applications,
+    (row) => {
+      const actions = [];
+      if (state.canWriteEngagement) {
+        if (row.status === 'draft') {
+          actions.push(
+            scButton('Ajukan', `data-eg-action="application-submit" data-eg-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'submitted') {
+          actions.push(
+            scButton('Tinjau', `data-eg-action="application-review" data-eg-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (['submitted', 'under_review'].includes(row.status)) {
+          actions.push(
+            scButton('Setujui', `data-eg-action="application-approve" data-eg-id="${escapeHtml(row.id)}"`),
+            scButton('Tolak', `data-eg-action="application-reject" data-eg-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'approved') {
+          actions.push(
+            scButton('Cairkan', `data-eg-action="application-disburse" data-eg-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td class="cell-code">${escapeHtml(row.applicationNumber)}</td>
+          <td>${escapeHtml(row.programName ?? '—')}</td>
+          <td>${escapeHtml(row.merchantName ?? '—')}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${row.approvedAmount ? bfMoney(row.approvedAmount) : '—'}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada pengajuan program',
+    'Pengajuan merchant untuk program pemerintah.',
+  );
+
+  scRenderTable(
+    '#eg-reports-table',
+    ['Laporan', 'Instansi', 'Merchant/Pasar', 'Tipe', 'Periode', 'Status', 'Aksi'],
+    data.reports,
+    (row) => {
+      const actions = [];
+      if (state.canWriteEngagement) {
+        if (['draft'].includes(row.status)) {
+          actions.push(
+            scButton('Kirim', `data-eg-action="report-submit" data-eg-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'submitted') {
+          actions.push(
+            scButton('Terima', `data-eg-action="report-accept" data-eg-id="${escapeHtml(row.id)}"`),
+            scButton('Tolak', `data-eg-action="report-reject" data-eg-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td class="cell-code">${escapeHtml(row.reportNumber)}</td>
+          <td>${escapeHtml(row.agencyName ?? '—')}</td>
+          <td>${escapeHtml(row.merchantName ?? row.marketName ?? '—')}</td>
+          <td>${bfStatus(row.reportType)}</td>
+          <td class="cell-muted">${escapeHtml(row.periodStart ? formatDate(row.periodStart) : '—')} – ${escapeHtml(row.periodEnd ? formatDate(row.periodEnd) : '—')}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada laporan regulasi',
+    'Laporan kepatuhan kepada instansi terkait.',
+  );
+
+  scRenderTable(
+    '#eg-licenses-table',
+    ['Izin', 'Merchant', 'Instansi', 'Berlaku s/d', 'Status'],
+    data.licenses,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.licenseType)}</span><span class="cell-sub cell-code">${escapeHtml(row.licenseNumber)}</span></td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${escapeHtml(row.agencyName ?? '—')}</td>
+        <td class="cell-muted">${escapeHtml(row.expiresAt ? formatDate(row.expiresAt) : '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada perizinan',
+    'Catat izin usaha dan masa berlakunya.',
+  );
+}
+
+function openEgGroupModal(data) {
+  bfFormModal({
+    title: 'Tambah grup komunitas',
+    kicker: 'SYS-09 · Komunitas',
+    subtitle: 'Grup dapat terkait pasar, merchant, atau berdiri sendiri.',
+    formId: 'eg-group-form',
+    submitLabel: 'Simpan grup',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-group-name">Nama <span>*</span></label>
+        <input id="eg-group-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="eg-group-type">Tipe</label>
+        <select id="eg-group-type" name="type">${bfStatusOptions(['community', 'association', 'cooperative', 'forum', 'program'], 'community')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-group-status">Status</label>
+        <select id="eg-group-status" name="status">${bfStatusOptions(['active', 'inactive', 'archived'], 'active')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-group-market">Pasar</label>
+        <select id="eg-group-market" name="marketId">${bfNamedOptions(data.markets, 'name', '', 'Tanpa pasar')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-group-merchant">Merchant</label>
+        <select id="eg-group-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-group-description">Deskripsi</label>
+        <textarea id="eg-group-description" name="description" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/groups', {
+        method: 'POST',
+        body: {
+          name: raw.name,
+          type: raw.type,
+          status: raw.status,
+          marketId: bfOptional(raw.marketId),
+          merchantId: bfOptional(raw.merchantId),
+          description: bfOptional(raw.description),
+        },
+      }),
+    success: async () => {
+      showToast('Grup dibuat', 'Grup komunitas tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgMemberModal(data) {
+  bfFormModal({
+    title: 'Tambah anggota komunitas',
+    kicker: 'SYS-09 · Anggota',
+    subtitle: 'Isi salah satu: pengguna atau merchant.',
+    formId: 'eg-member-form',
+    submitLabel: 'Simpan anggota',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-member-group">Grup <span>*</span></label>
+        <select id="eg-member-group" name="groupId" required>${bfNamedOptions(data.groups, 'name', '', 'Pilih grup')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-member-merchant">Merchant</label>
+        <select id="eg-member-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-member-role">Peran</label>
+        <select id="eg-member-role" name="role">${bfStatusOptions(['member', 'moderator', 'admin'], 'member')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-member-status">Status</label>
+        <select id="eg-member-status" name="status">${bfStatusOptions(['active', 'inactive', 'pending'], 'active')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-member-user">ID pengguna</label>
+        <input id="eg-member-user" name="userId" type="text" placeholder="UUID pengguna (opsional)" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/members', {
+        method: 'POST',
+        body: {
+          groupId: raw.groupId,
+          merchantId: bfOptional(raw.merchantId),
+          userId: bfOptional(raw.userId),
+          role: raw.role,
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Anggota ditambahkan', 'Anggota komunitas tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgPostModal(data) {
+  bfFormModal({
+    title: 'Tambah postingan',
+    kicker: 'SYS-09 · Postingan',
+    subtitle: 'Bagikan pengumuman atau diskusi ke grup komunitas.',
+    formId: 'eg-post-form',
+    submitLabel: 'Simpan postingan',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-post-group">Grup <span>*</span></label>
+        <select id="eg-post-group" name="groupId" required>${bfNamedOptions(data.groups, 'name', '', 'Pilih grup')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-post-title">Judul <span>*</span></label>
+        <input id="eg-post-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="eg-post-type">Tipe</label>
+        <select id="eg-post-type" name="type">${bfStatusOptions(['announcement', 'discussion', 'question', 'event'], 'discussion')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-post-status">Status</label>
+        <select id="eg-post-status" name="status">${bfStatusOptions(['draft', 'published', 'hidden'], 'published')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-post-content">Isi</label>
+        <textarea id="eg-post-content" name="content" rows="3"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/posts', {
+        method: 'POST',
+        body: {
+          groupId: raw.groupId,
+          title: raw.title,
+          type: raw.type,
+          status: raw.status,
+          content: bfOptional(raw.content),
+        },
+      }),
+    success: async () => {
+      showToast('Postingan dibuat', 'Postingan komunitas tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgCommentModal(data) {
+  bfFormModal({
+    title: 'Tambah komentar',
+    kicker: 'SYS-09 · Komentar',
+    subtitle: 'Komentar tampil pada postingan komunitas.',
+    formId: 'eg-comment-form',
+    submitLabel: 'Simpan komentar',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-comment-post">Postingan <span>*</span></label>
+        <select id="eg-comment-post" name="postId" required>${bfNamedOptions(data.posts, 'title', '', 'Pilih postingan')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-comment-content">Komentar <span>*</span></label>
+        <textarea id="eg-comment-content" name="content" rows="3" required></textarea>
+      </div>
+      <div class="form-field">
+        <label for="eg-comment-status">Status</label>
+        <select id="eg-comment-status" name="status">${bfStatusOptions(['visible', 'hidden'], 'visible')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/comments', {
+        method: 'POST',
+        body: {
+          postId: raw.postId,
+          content: raw.content,
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Komentar dibuat', 'Komentar tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgEventModal(data) {
+  bfFormModal({
+    title: 'Tambah acara komunitas',
+    kicker: 'SYS-09 · Acara',
+    subtitle: 'Acara dapat berupa lokakarya, pelatihan, bazar, atau webinar.',
+    formId: 'eg-event-form',
+    submitLabel: 'Simpan acara',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-event-title">Judul <span>*</span></label>
+        <input id="eg-event-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="eg-event-group">Grup</label>
+        <select id="eg-event-group" name="groupId">${bfNamedOptions(data.groups, 'name', '', 'Tanpa grup')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-event-type">Tipe</label>
+        <select id="eg-event-type" name="eventType">${bfStatusOptions(['workshop', 'training', 'bazaar', 'meeting', 'webinar', 'other'], 'workshop')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-event-status">Status</label>
+        <select id="eg-event-status" name="status">${bfStatusOptions(['draft', 'published', 'ongoing', 'completed', 'cancelled'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-event-start">Mulai <span>*</span></label>
+        <input id="eg-event-start" name="startsAt" type="datetime-local" required />
+      </div>
+      <div class="form-field">
+        <label for="eg-event-end">Selesai</label>
+        <input id="eg-event-end" name="endsAt" type="datetime-local" />
+      </div>
+      <div class="form-field">
+        <label for="eg-event-location">Lokasi</label>
+        <input id="eg-event-location" name="location" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="eg-event-capacity">Kapasitas</label>
+        <input id="eg-event-capacity" name="capacity" type="number" min="1" />
+      </div>
+      <div class="form-field full">
+        <label for="eg-event-description">Deskripsi</label>
+        <textarea id="eg-event-description" name="description" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/events', {
+        method: 'POST',
+        body: {
+          title: raw.title,
+          groupId: bfOptional(raw.groupId),
+          eventType: raw.eventType,
+          status: raw.status,
+          startsAt: raw.startsAt,
+          endsAt: bfOptional(raw.endsAt),
+          location: bfOptional(raw.location),
+          capacity: bfNumber(raw.capacity),
+          description: bfOptional(raw.description),
+        },
+      }),
+    success: async () => {
+      showToast('Acara dibuat', 'Acara komunitas tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgRegistrationModal(data) {
+  bfFormModal({
+    title: 'Daftarkan peserta acara',
+    kicker: 'SYS-09 · Pendaftaran',
+    subtitle: 'Peserta dapat berupa merchant atau pengguna.',
+    formId: 'eg-registration-form',
+    submitLabel: 'Simpan pendaftaran',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-registration-event">Acara <span>*</span></label>
+        <select id="eg-registration-event" name="eventId" required>${bfNamedOptions(data.events, 'title', '', 'Pilih acara')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-registration-merchant">Merchant</label>
+        <select id="eg-registration-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-registration-status">Status</label>
+        <select id="eg-registration-status" name="status">${bfStatusOptions(['registered', 'confirmed', 'attended', 'cancelled', 'no_show'], 'registered')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-registration-user">ID pengguna</label>
+        <input id="eg-registration-user" name="userId" type="text" placeholder="UUID pengguna (opsional)" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/registrations', {
+        method: 'POST',
+        body: {
+          eventId: raw.eventId,
+          merchantId: bfOptional(raw.merchantId),
+          userId: bfOptional(raw.userId),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Pendaftaran dibuat', 'Peserta terdaftar pada acara.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgAgencyModal() {
+  bfFormModal({
+    title: 'Tambah instansi pemerintah',
+    kicker: 'SYS-10 · Instansi',
+    subtitle: 'Instansi menjadi mitra program dan perizinan.',
+    formId: 'eg-agency-form',
+    submitLabel: 'Simpan instansi',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-agency-name">Nama <span>*</span></label>
+        <input id="eg-agency-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="eg-agency-level">Level</label>
+        <select id="eg-agency-level" name="level">${bfStatusOptions(['national', 'provincial', 'city', 'district'], 'city')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-agency-sector">Sektor</label>
+        <input id="eg-agency-sector" name="sector" type="text" placeholder="perdagangan" />
+      </div>
+      <div class="form-field">
+        <label for="eg-agency-email">Email</label>
+        <input id="eg-agency-email" name="contactEmail" type="email" />
+      </div>
+      <div class="form-field">
+        <label for="eg-agency-phone">Telepon</label>
+        <input id="eg-agency-phone" name="contactPhone" type="text" />
+      </div>
+      <div class="form-field full">
+        <label for="eg-agency-website">Website</label>
+        <input id="eg-agency-website" name="website" type="url" placeholder="https://..." />
+      </div>
+      <div class="form-field full">
+        <label for="eg-agency-address">Alamat</label>
+        <textarea id="eg-agency-address" name="address" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/agencies', {
+        method: 'POST',
+        body: {
+          name: raw.name,
+          level: raw.level,
+          sector: bfOptional(raw.sector),
+          contactEmail: bfOptional(raw.contactEmail),
+          contactPhone: bfOptional(raw.contactPhone),
+          website: bfOptional(raw.website),
+          address: bfOptional(raw.address),
+        },
+      }),
+    success: async () => {
+      showToast('Instansi dibuat', 'Instansi pemerintah tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgProgramModal(data) {
+  bfFormModal({
+    title: 'Tambah program pemerintah',
+    kicker: 'SYS-10 · Program',
+    subtitle: 'Program dapat berupa subsidi, pelatihan, hibah, atau sertifikasi.',
+    formId: 'eg-program-form',
+    submitLabel: 'Simpan program',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-program-agency">Instansi <span>*</span></label>
+        <select id="eg-program-agency" name="agencyId" required>${bfNamedOptions(data.agencies, 'name', '', 'Pilih instansi')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-program-name">Nama <span>*</span></label>
+        <input id="eg-program-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="eg-program-type">Tipe</label>
+        <select id="eg-program-type" name="programType">${bfStatusOptions(['subsidy', 'training', 'grant', 'licensing', 'certification', 'other'], 'subsidy')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-program-status">Status</label>
+        <select id="eg-program-status" name="status">${bfStatusOptions(['draft', 'open', 'closed', 'archived'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-program-budget">Anggaran</label>
+        <input id="eg-program-budget" name="budget" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="eg-program-quota">Kuota</label>
+        <input id="eg-program-quota" name="quota" type="number" min="1" />
+      </div>
+      <div class="form-field">
+        <label for="eg-program-open">Dibuka</label>
+        <input id="eg-program-open" name="openAt" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="eg-program-close">Ditutup</label>
+        <input id="eg-program-close" name="closeAt" type="date" />
+      </div>
+      <div class="form-field full">
+        <label for="eg-program-requirements">Persyaratan</label>
+        <input id="eg-program-requirements" name="requirements" type="text" placeholder="NIB, laporan keuangan" />
+        <small class="form-hint">Pisahkan dengan koma.</small>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/programs', {
+        method: 'POST',
+        body: {
+          agencyId: raw.agencyId,
+          name: raw.name,
+          programType: raw.programType,
+          status: raw.status,
+          budget: bfOptional(raw.budget) ?? '0',
+          quota: bfNumber(raw.quota),
+          openAt: bfOptional(raw.openAt),
+          closeAt: bfOptional(raw.closeAt),
+          requirements: (raw.requirements || '')
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean),
+        },
+      }),
+    success: async () => {
+      showToast('Program dibuat', 'Program pemerintah tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgApplicationModal(data) {
+  bfFormModal({
+    title: 'Tambah pengajuan program',
+    kicker: 'SYS-10 · Pengajuan',
+    subtitle: 'Pengajuan diajukan merchant untuk program pemerintah.',
+    formId: 'eg-application-form',
+    submitLabel: 'Simpan pengajuan',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-application-program">Program <span>*</span></label>
+        <select id="eg-application-program" name="programId" required>${bfNamedOptions(data.programs, 'name', '', 'Pilih program')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="eg-application-merchant">Merchant <span>*</span></label>
+        <select id="eg-application-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-application-status">Status</label>
+        <select id="eg-application-status" name="status">${bfStatusOptions(['draft', 'submitted'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-application-amount">Nominal disetujui</label>
+        <input id="eg-application-amount" name="approvedAmount" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field full">
+        <label for="eg-application-notes">Catatan peninjau</label>
+        <textarea id="eg-application-notes" name="reviewerNotes" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/applications', {
+        method: 'POST',
+        body: {
+          programId: raw.programId,
+          merchantId: raw.merchantId,
+          status: raw.status,
+          approvedAmount: bfOptional(raw.approvedAmount),
+          reviewerNotes: bfOptional(raw.reviewerNotes),
+        },
+      }),
+    success: async () => {
+      showToast('Pengajuan dibuat', 'Pengajuan program tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgReportModal(data) {
+  bfFormModal({
+    title: 'Tambah laporan regulasi',
+    kicker: 'SYS-10 · Laporan',
+    subtitle: 'Laporan kepatuhan untuk instansi pemerintah.',
+    formId: 'eg-report-form',
+    submitLabel: 'Simpan laporan',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-report-agency">Instansi</label>
+        <select id="eg-report-agency" name="agencyId">${bfNamedOptions(data.agencies, 'name', '', 'Tanpa instansi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-report-merchant">Merchant</label>
+        <select id="eg-report-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-report-type">Tipe</label>
+        <select id="eg-report-type" name="reportType">${bfStatusOptions(['tax', 'permit', 'occupancy', 'food_safety', 'environment', 'other'], 'tax')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-report-status">Status</label>
+        <select id="eg-report-status" name="status">${bfStatusOptions(['draft', 'submitted'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-report-start">Periode mulai</label>
+        <input id="eg-report-start" name="periodStart" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="eg-report-end">Periode akhir</label>
+        <input id="eg-report-end" name="periodEnd" type="date" />
+      </div>
+      <div class="form-field full">
+        <label for="eg-report-notes">Catatan</label>
+        <textarea id="eg-report-notes" name="notes" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/reports', {
+        method: 'POST',
+        body: {
+          agencyId: bfOptional(raw.agencyId),
+          merchantId: bfOptional(raw.merchantId),
+          reportType: raw.reportType,
+          status: raw.status,
+          periodStart: bfOptional(raw.periodStart),
+          periodEnd: bfOptional(raw.periodEnd),
+          notes: bfOptional(raw.notes),
+        },
+      }),
+    success: async () => {
+      showToast('Laporan dibuat', 'Laporan regulasi tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+function openEgLicenseModal(data) {
+  bfFormModal({
+    title: 'Tambah perizinan usaha',
+    kicker: 'SYS-10 · Perizinan',
+    subtitle: 'Catat izin usaha dan masa berlakunya.',
+    formId: 'eg-license-form',
+    submitLabel: 'Simpan izin',
+    fields: `
+      <div class="form-field full">
+        <label for="eg-license-merchant">Merchant <span>*</span></label>
+        <select id="eg-license-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-license-agency">Instansi</label>
+        <select id="eg-license-agency" name="agencyId">${bfNamedOptions(data.agencies, 'name', '', 'Tanpa instansi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="eg-license-number">Nomor izin <span>*</span></label>
+        <input id="eg-license-number" name="licenseNumber" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="eg-license-type">Jenis izin <span>*</span></label>
+        <input id="eg-license-type" name="licenseType" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="eg-license-issued">Terbit</label>
+        <input id="eg-license-issued" name="issuedAt" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="eg-license-expiry">Berlaku sampai</label>
+        <input id="eg-license-expiry" name="expiresAt" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="eg-license-status">Status</label>
+        <select id="eg-license-status" name="status">${bfStatusOptions(['active', 'expiring', 'expired', 'revoked'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/engagement/licenses', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          agencyId: bfOptional(raw.agencyId),
+          licenseNumber: raw.licenseNumber,
+          licenseType: raw.licenseType,
+          issuedAt: bfOptional(raw.issuedAt),
+          expiresAt: bfOptional(raw.expiresAt),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Izin dibuat', 'Perizinan usaha tersimpan.');
+      await loadEngagement(true);
+    },
+  });
+}
+
+async function egRunAction(action, id) {
+  try {
+    if (action.startsWith('application-')) {
+      const map = {
+        'application-submit': 'submit',
+        'application-review': 'review',
+        'application-approve': 'approve',
+        'application-reject': 'reject',
+        'application-disburse': 'disburse',
+      };
+      await api(`/engagement/applications/${id}/${map[action]}`, {
+        method: 'POST',
+        body: {},
+      });
+      showToast('Pengajuan diperbarui', 'Status pengajuan berubah.');
+    } else if (action.startsWith('report-')) {
+      const map = {
+        'report-submit': 'submit',
+        'report-accept': 'accept',
+        'report-reject': 'reject',
+      };
+      await api(`/engagement/reports/${id}/${map[action]}`, {
+        method: 'POST',
+        body: {},
+      });
+      showToast('Laporan diperbarui', 'Status laporan berubah.');
+    }
+    await loadEngagement(true);
+  } catch (error) {
+    showToast('Aksi gagal', error.message, 'error');
+  }
+}
+
 /* -------------------------------- Events ------------------------------ */
 
 function bindEvents() {
@@ -19648,6 +20662,29 @@ function bindEvents() {
     });
   }
 
+  $('#refresh-eg-all')?.addEventListener('click', () => loadEngagement(true));
+  for (const [selector, open] of [
+    ['#create-eg-group-button', openEgGroupModal],
+    ['#create-eg-member-button', openEgMemberModal],
+    ['#create-eg-post-button', openEgPostModal],
+    ['#create-eg-comment-button', openEgCommentModal],
+    ['#create-eg-event-button', openEgEventModal],
+    ['#create-eg-registration-button', openEgRegistrationModal],
+    ['#create-eg-agency-button', openEgAgencyModal],
+    ['#create-eg-program-button', openEgProgramModal],
+    ['#create-eg-application-button', openEgApplicationModal],
+    ['#create-eg-report-button', openEgReportModal],
+    ['#create-eg-license-button', openEgLicenseModal],
+  ]) {
+    $(selector)?.addEventListener('click', async () => {
+      try {
+        open(await bfEngagementData());
+      } catch (error) {
+        showToast('Gagal memuat data pendukung', error.message, 'error');
+      }
+    });
+  }
+
   $('#audit-search').addEventListener(
     'input',
     debounce((event) => {
@@ -19799,6 +20836,11 @@ function bindEvents() {
       loadCrossCommerce(true);
       return;
     }
+    const retryEg = event.target.closest('[data-eg-retry]');
+    if (retryEg) {
+      loadEngagement(true);
+      return;
+    }
 
     const intAction = event.target.closest('[data-int-action]');
     if (intAction) {
@@ -19853,6 +20895,11 @@ function bindEvents() {
     const ccAction = event.target.closest('[data-cc-action]');
     if (ccAction) {
       void ccRunAction(ccAction.dataset.ccAction, ccAction.dataset.ccId);
+      return;
+    }
+    const egAction = event.target.closest('[data-eg-action]');
+    if (egAction) {
+      void egRunAction(egAction.dataset.egAction, egAction.dataset.egId);
       return;
     }
 

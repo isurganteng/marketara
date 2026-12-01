@@ -320,6 +320,36 @@ const PERMISSIONS: PermissionSeed[] = [
     name: 'Delete cross-merchant records and manage affiliate assets',
     module: 'cross_commerce',
   },
+  {
+    code: 'community:read',
+    name: 'View community groups, members, posts, comments, events, and registrations',
+    module: 'community',
+  },
+  {
+    code: 'community:write',
+    name: 'Create community posts, events, members, and registrations',
+    module: 'community',
+  },
+  {
+    code: 'community:manage',
+    name: 'Delete community records and moderate content',
+    module: 'community',
+  },
+  {
+    code: 'government:read',
+    name: 'View agencies, programs, applications, regulatory reports, and licenses',
+    module: 'government',
+  },
+  {
+    code: 'government:write',
+    name: 'Create programs, applications, reports, and business licenses',
+    module: 'government',
+  },
+  {
+    code: 'government:manage',
+    name: 'Delete government records and manage agency data',
+    module: 'government',
+  },
 ];
 
 const MEMBER_PERMISSIONS = [
@@ -358,6 +388,12 @@ const MEMBER_PERMISSIONS = [
   'cross_commerce:read',
   'cross_commerce:write',
   'cross_commerce:manage',
+  'community:read',
+  'community:write',
+  'community:manage',
+  'government:read',
+  'government:write',
+  'government:manage',
   'marketing:read',
   'marketing:write',
   'marketing:manage',
@@ -410,6 +446,8 @@ const ROLE_SEEDS: Array<{ code: string; name: string; description: string; permi
       'service:read',
       'intelligence:read',
       'cross_commerce:read',
+      'community:read',
+      'government:read',
       'marketing:read',
       'crm:read',
       'business:read',

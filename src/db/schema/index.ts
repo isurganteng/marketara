@@ -15,3 +15,4 @@ export * from './ai';
 export * from './analytics';
 export * from './governance';
 export * from './logistics';
+export * from './wholesale';

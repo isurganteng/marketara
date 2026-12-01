@@ -14,6 +14,7 @@ const VIEW_TITLES = {
   inventory: 'Inventori',
   'supply-chain': 'Rantai Pasok',
   logistics: 'Logistik',
+  wholesale: 'Grosir',
   marketing: 'Pemasaran',
   crm: 'CRM',
   business: 'Bisnis',
@@ -310,6 +311,7 @@ const state = {
   analytics: null,
   governance: null,
   logistics: null,
+  wholesale: null,
   audit: null,
   pendingCount: 0,
   canWriteCommerce: false,
@@ -344,6 +346,8 @@ const state = {
   canManageGovernance: false,
   canWriteLogistics: false,
   canManageLogistics: false,
+  canWriteWholesale: false,
+  canManageWholesale: false,
   sequences: {
     overview: 0,
     markets: 0,
@@ -366,6 +370,7 @@ const state = {
     analytics: 0,
     governance: 0,
     logistics: 0,
+    wholesale: 0,
     audit: 0,
   },
   filters: {
@@ -697,6 +702,8 @@ function applyProfile(profile) {
   const canGovernance = permissions.includes('*') || permissions.includes('governance:read');
   const canLogistics =
     permissions.includes('*') || permissions.includes('logistics:read');
+  const canWholesale =
+    permissions.includes('*') || permissions.includes('wholesale:read');
   state.canWriteCommerce = permissions.includes('*') || permissions.includes('commerce:write');
   state.canManageCommerce = permissions.includes('*') || permissions.includes('commerce:manage');
   state.canWritePayments = permissions.includes('*') || permissions.includes('payment:write');
@@ -741,6 +748,10 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('logistics:write');
   state.canManageLogistics =
     permissions.includes('*') || permissions.includes('logistics:manage');
+  state.canWriteWholesale =
+    permissions.includes('*') || permissions.includes('wholesale:write');
+  state.canManageWholesale =
+    permissions.includes('*') || permissions.includes('wholesale:manage');
   const commerceNav = $('[data-view="commerce"]');
   if (commerceNav) commerceNav.hidden = !canCommerce;
   const ordersNav = $('[data-view="orders"]');
@@ -775,6 +786,8 @@ function applyProfile(profile) {
   if (governanceNav) governanceNav.hidden = !canGovernance;
   const logisticsNav = $('[data-view="logistics"]');
   if (logisticsNav) logisticsNav.hidden = !canLogistics;
+  const wholesaleNav = $('[data-view="wholesale"]');
+  if (wholesaleNav) wholesaleNav.hidden = !canWholesale;
   for (const selector of [
     '#create-mkt-campaign-button',
     '#create-mkt-promotion-button',
@@ -888,6 +901,20 @@ function applyProfile(profile) {
   ]) {
     const button = $(selector);
     if (button) button.hidden = !state.canWriteLogistics;
+  }
+  for (const selector of [
+    '#create-wh-order-button',
+    '#create-wh-customer-button',
+    '#create-wh-tier-button',
+    '#create-wh-product-button',
+    '#create-wh-pricelist-button',
+    '#create-wh-priceitem-button',
+    '#create-wh-document-button',
+    '#create-wh-contact-button',
+    '#create-wh-orderitem-button',
+  ]) {
+    const button = $(selector);
+    if (button) button.hidden = !state.canWriteWholesale;
   }
   for (const selector of [
     '#create-sc-supplier-button',
@@ -1082,6 +1109,7 @@ function loadView(view) {
   if (view === 'analytics') return loadAnalytics(true);
   if (view === 'governance') return loadGovernance(true);
   if (view === 'logistics') return loadLogistics(true);
+  if (view === 'wholesale') return loadWholesale(true);
   if (view === 'audit') return loadAudit();
   return undefined;
 }
@@ -10972,6 +11000,21 @@ const BF_STATUS_LABELS = {
   failed_delivery: 'Gagal antar',
   accident: 'Kecelakaan',
   investigating: 'Investigasi',
+  shipped: 'Dikirim',
+  unpaid: 'Belum dibayar',
+  legality: 'Legalitas',
+  tax: 'Pajak',
+  certification: 'Sertifikasi',
+  insurance: 'Asuransi',
+  contract: 'Kontrak',
+  valid: 'Berlaku',
+  expiring: 'Segera kedaluwarsa',
+  revoked: 'Dicabut',
+  primary: 'Utama',
+  sales: 'Penjualan',
+  finance: 'Keuangan',
+  operations: 'Operasional',
+  support: 'Dukungan',
 };
 
 function bfStatus(value) {
@@ -11127,6 +11170,11 @@ async function bfGovernanceData() {
 async function bfLogisticsData() {
   if (!state.logistics) await loadLogistics(true);
   return state.logistics;
+}
+
+async function bfWholesaleData() {
+  if (!state.wholesale) await loadWholesale(true);
+  return state.wholesale;
 }
 
 /* ------------------------------- Bisnis ------------------------------- */
@@ -15705,6 +15753,835 @@ async function logRunAction(action, id) {
   }
 }
 
+/* -------------------------------- Grosir ------------------------------- */
+
+const WH_TABLES = [
+  '#wh-orders-table',
+  '#wh-customers-table',
+  '#wh-tiers-table',
+  '#wh-products-table',
+  '#wh-pricelists-table',
+  '#wh-priceitems-table',
+  '#wh-documents-table',
+  '#wh-contacts-table',
+  '#wh-orderitems-table',
+];
+
+const WH_CANCELLABLE = ['draft', 'submitted', 'confirmed', 'processing'];
+
+async function loadWholesale(force = false) {
+  const sequence = ++state.sequences.wholesale;
+  if (!force && state.wholesale) {
+    renderWholesale();
+    return;
+  }
+  for (const selector of WH_TABLES) {
+    const host = $(selector);
+    if (host) host.innerHTML = tableLoading(2);
+  }
+  try {
+    const results = await Promise.all([
+      api('/wholesale/orders?limit=100'),
+      api('/wholesale/customers?limit=100'),
+      api('/wholesale/tiers?limit=100'),
+      api('/wholesale/supplier-products?limit=100'),
+      api('/wholesale/price-lists?limit=100'),
+      api('/wholesale/price-list-items?limit=100'),
+      api('/wholesale/supplier-documents?limit=100'),
+      api('/wholesale/supplier-contacts?limit=100'),
+      api('/wholesale/order-items?limit=100'),
+      api('/wholesale/supplier-options?limit=100'),
+      api('/merchants?limit=100'),
+    ]);
+    if (sequence !== state.sequences.wholesale) return;
+    state.wholesale = {
+      orders: results[0].data ?? [],
+      customers: results[1].data ?? [],
+      tiers: results[2].data ?? [],
+      products: results[3].data ?? [],
+      priceLists: results[4].data ?? [],
+      priceItems: results[5].data ?? [],
+      documents: results[6].data ?? [],
+      contacts: results[7].data ?? [],
+      orderItems: results[8].data ?? [],
+      suppliers: results[9].data ?? [],
+      merchants: results[10].data ?? [],
+    };
+    renderWholesale();
+  } catch (error) {
+    if (sequence !== state.sequences.wholesale) return;
+    for (const selector of WH_TABLES) {
+      const host = $(selector);
+      if (host) host.innerHTML = errorState(error.message, 'data-wh-retry');
+    }
+    showToast('Gagal memuat grosir', error.message, 'error');
+  }
+}
+
+function renderWholesale() {
+  const data = state.wholesale;
+  if (!data) return;
+  const open = data.orders.filter((row) =>
+    ['draft', 'submitted', 'confirmed', 'processing', 'shipped'].includes(row.status),
+  ).length;
+  const activeCustomers = data.customers.filter((row) => row.status === 'active').length;
+  const activePriceLists = data.priceLists.filter((row) => row.status === 'active').length;
+
+  scSetText('#wh-stat-orders', formatNumber(data.orders.length));
+  scSetText('#wh-stat-open', formatNumber(open));
+  scSetText('#wh-stat-customers', formatNumber(activeCustomers));
+  scSetText('#wh-stat-pricelists', formatNumber(activePriceLists));
+  scSetBadge('#wh-order-count', data.orders.length, 'pesanan');
+  scSetBadge('#wh-customer-count', data.customers.length, 'pelanggan');
+  scSetBadge('#wh-tier-count', data.tiers.length, 'tier');
+  scSetBadge('#wh-product-count', data.products.length, 'produk');
+  scSetBadge('#wh-pricelist-count', data.priceLists.length, 'price list');
+  scSetBadge('#wh-priceitem-count', data.priceItems.length, 'item');
+  scSetBadge('#wh-document-count', data.documents.length, 'dokumen');
+  scSetBadge('#wh-contact-count', data.contacts.length, 'kontak');
+  scSetBadge('#wh-orderitem-count', data.orderItems.length, 'item');
+
+  scRenderTable(
+    '#wh-orders-table',
+    ['Pesanan', 'Pelanggan', 'Total', 'Pembayaran', 'Status', 'Aksi'],
+    data.orders,
+    (row) => {
+      const actions = [];
+      if (state.canWriteWholesale) {
+        if (['draft', 'submitted'].includes(row.status)) {
+          actions.push(
+            scButton('Konfirmasi', `data-wh-action="confirm" data-wh-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'confirmed') {
+          actions.push(
+            scButton('Proses', `data-wh-action="process" data-wh-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (['confirmed', 'processing'].includes(row.status)) {
+          actions.push(
+            scButton('Kirim', `data-wh-action="ship" data-wh-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'shipped') {
+          actions.push(
+            scButton('Selesai', `data-wh-action="complete" data-wh-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (WH_CANCELLABLE.includes(row.status)) {
+          actions.push(
+            scButton('Batal', `data-wh-action="cancel" data-wh-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td><span class="cell-main cell-code">${escapeHtml(row.orderNumber)}</span><span class="cell-sub cell-muted">${escapeHtml(formatDateTime(row.orderedAt))}</span></td>
+          <td><span class="cell-main">${escapeHtml(row.customerName)}</span><span class="cell-sub cell-muted">${escapeHtml(row.customerBusiness ?? '')}</span></td>
+          <td>${bfMoney(row.grandTotal, row.currency)}</td>
+          <td>${bfStatus(row.paymentStatus)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada pesanan grosir',
+    'Buat pesanan untuk pelanggan grosir terdaftar.',
+  );
+
+  scRenderTable(
+    '#wh-customers-table',
+    ['Pelanggan', 'Tier', 'Kontak', 'Limit kredit', 'Termin', 'Status'],
+    data.customers,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.tierName ?? '—')}</td>
+        <td><span class="cell-main">${escapeHtml(row.contactName ?? '—')}</span><span class="cell-sub cell-muted">${escapeHtml(row.phone ?? row.email ?? '')}</span></td>
+        <td>${bfMoney(row.creditLimit)}</td>
+        <td>${formatNumber(row.paymentTermDays)} hari</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada pelanggan grosir',
+    'Daftarkan pedagang atau pembeli grosir.',
+  );
+
+  scRenderTable(
+    '#wh-tiers-table',
+    ['Tier', 'Minimal order', 'Diskon', 'Status'],
+    data.tiers,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${bfMoney(row.minOrderValue)}</td>
+        <td>${escapeHtml(String(row.discountPercent))}%</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada tier grosir',
+    'Tier menentukan diskon berdasarkan nilai order.',
+  );
+
+  scRenderTable(
+    '#wh-products-table',
+    ['Produk', 'Supplier', 'Harga dasar', 'MOQ', 'Lead time', 'Status'],
+    data.products,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.supplierName ?? '—')}</td>
+        <td>${bfMoney(row.basePrice, row.currency)}</td>
+        <td>${escapeHtml(String(row.minOrderQuantity))} ${escapeHtml(row.unit)}</td>
+        <td>${row.leadTimeDays ? `${formatNumber(row.leadTimeDays)} hari` : '—'}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada produk supplier',
+    'Tambahkan katalog produk dari supplier.',
+  );
+
+  scRenderTable(
+    '#wh-pricelists-table',
+    ['Price list', 'Supplier', 'Periode', 'Status'],
+    data.priceLists,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.supplierName ?? '—')}</td>
+        <td class="cell-muted">${escapeHtml(row.validFrom ? formatDate(row.validFrom) : '—')} – ${escapeHtml(row.validTo ? formatDate(row.validTo) : '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada price list',
+    'Price list mengelompokkan harga supplier.',
+  );
+
+  scRenderTable(
+    '#wh-priceitems-table',
+    ['Produk', 'Price list', 'Min qty', 'Harga', 'Diskon'],
+    data.priceItems,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.productName ?? '—')}</span><span class="cell-sub cell-code">${escapeHtml(row.productCode ?? '')}</span></td>
+        <td>${escapeHtml(row.priceListName ?? '—')}</td>
+        <td>${escapeHtml(String(row.minQuantity))}</td>
+        <td>${bfMoney(row.unitPrice)}</td>
+        <td>${escapeHtml(String(row.discountPercent))}%</td>
+      </tr>
+    `,
+    'Belum ada item harga',
+    'Atur harga bertingkat berdasarkan kuantitas minimum.',
+  );
+
+  scRenderTable(
+    '#wh-documents-table',
+    ['Dokumen', 'Supplier', 'Tipe', 'Berlaku s/d', 'Status'],
+    data.documents,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-code">${escapeHtml(row.documentNumber ?? '')}</span></td>
+        <td>${escapeHtml(row.supplierName ?? '—')}</td>
+        <td>${bfStatus(row.documentType)}</td>
+        <td class="cell-muted">${escapeHtml(row.expiresAt ? formatDate(row.expiresAt) : '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada dokumen supplier',
+    'Simpan legalitas, pajak, dan sertifikasi supplier.',
+  );
+
+  scRenderTable(
+    '#wh-contacts-table',
+    ['Kontak', 'Supplier', 'Peran', 'Email / telepon', 'Utama'],
+    data.contacts,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-muted">${escapeHtml(row.position ?? '')}</span></td>
+        <td>${escapeHtml(row.supplierName ?? '—')}</td>
+        <td>${bfStatus(row.role)}</td>
+        <td class="cell-muted">${escapeHtml(row.email ?? row.phone ?? '—')}</td>
+        <td>${row.isPrimary ? 'Ya' : 'Tidak'}</td>
+      </tr>
+    `,
+    'Belum ada kontak supplier',
+    'Catat narahubung penjualan dan keuangan supplier.',
+  );
+
+  scRenderTable(
+    '#wh-orderitems-table',
+    ['Pesanan', 'Deskripsi', 'Qty', 'Harga', 'Diskon', 'Total'],
+    data.orderItems,
+    (row) => `
+      <tr>
+        <td class="cell-code">${escapeHtml(row.orderNumber ?? '—')}</td>
+        <td><span class="cell-main">${escapeHtml(row.description)}</span><span class="cell-sub cell-muted">${escapeHtml(row.productName ?? '')}</span></td>
+        <td>${escapeHtml(String(row.quantity))}</td>
+        <td>${bfMoney(row.unitPrice)}</td>
+        <td>${escapeHtml(String(row.discountPercent))}%</td>
+        <td>${bfMoney(row.lineTotal)}</td>
+      </tr>
+    `,
+    'Belum ada item pesanan',
+    'Tambahkan item ke pesanan grosir yang masih berjalan.',
+  );
+}
+
+function openWhOrderModal(data) {
+  const activeCustomers = data.customers.filter((row) => row.status === 'active');
+  bfFormModal({
+    title: 'Buat pesanan grosir',
+    kicker: 'MKT-10 · Pesanan',
+    subtitle: 'Pesanan dibuat sebagai draft; item ditambahkan terpisah.',
+    formId: 'wh-order-form',
+    submitLabel: 'Simpan pesanan',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-order-merchant">Merchant <span>*</span></label>
+        <select id="wh-order-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-order-customer">Pelanggan grosir <span>*</span></label>
+        <select id="wh-order-customer" name="customerId" required>${bfNamedOptions(activeCustomers, 'name', '', 'Pilih pelanggan')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-order-tax">Pajak</label>
+        <input id="wh-order-tax" name="taxTotal" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="wh-order-shipping">Ongkir</label>
+        <input id="wh-order-shipping" name="shippingTotal" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field full">
+        <label for="wh-order-expected">Perkiraan tiba</label>
+        <input id="wh-order-expected" name="expectedAt" type="datetime-local" />
+      </div>
+      <div class="form-field full">
+        <label for="wh-order-notes">Catatan</label>
+        <textarea id="wh-order-notes" name="notes" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/orders', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          customerId: raw.customerId,
+          taxTotal: bfOptional(raw.taxTotal) ?? '0',
+          shippingTotal: bfOptional(raw.shippingTotal) ?? '0',
+          expectedAt: bfOptional(raw.expectedAt),
+          notes: bfOptional(raw.notes),
+        },
+      }),
+    success: async () => {
+      showToast('Pesanan dibuat', 'Tambahkan item pesanan untuk melengkapi.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhCustomerModal(data) {
+  const tiers = data.tiers.filter((row) => row.status === 'active');
+  bfFormModal({
+    title: 'Tambah pelanggan grosir',
+    kicker: 'MKT-10 · Pelanggan',
+    subtitle: 'Daftarkan pembeli grosir beserta limit kredit dan tier.',
+    formId: 'wh-customer-form',
+    submitLabel: 'Simpan pelanggan',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-customer-merchant">Merchant <span>*</span></label>
+        <select id="wh-customer-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-name">Nama <span>*</span></label>
+        <input id="wh-customer-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-tier">Tier</label>
+        <select id="wh-customer-tier" name="tierId">${bfNamedOptions(tiers, 'name', '', 'Tanpa tier')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-business">Nama usaha</label>
+        <input id="wh-customer-business" name="businessName" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-contact">Kontak</label>
+        <input id="wh-customer-contact" name="contactName" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-phone">Telepon</label>
+        <input id="wh-customer-phone" name="phone" type="text" />
+      </div>
+      <div class="form-field full">
+        <label for="wh-customer-email">Email</label>
+        <input id="wh-customer-email" name="email" type="email" />
+      </div>
+      <div class="form-field full">
+        <label for="wh-customer-address">Alamat</label>
+        <textarea id="wh-customer-address" name="address" rows="2"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-city">Kota</label>
+        <input id="wh-customer-city" name="city" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-province">Provinsi</label>
+        <input id="wh-customer-province" name="province" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-credit">Limit kredit</label>
+        <input id="wh-customer-credit" name="creditLimit" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="wh-customer-term">Termin (hari)</label>
+        <input id="wh-customer-term" name="paymentTermDays" type="number" min="0" value="0" />
+      </div>
+      <div class="form-field full">
+        <label for="wh-customer-status">Status</label>
+        <select id="wh-customer-status" name="status">${bfStatusOptions(['active', 'inactive', 'suspended'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/customers', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          tierId: bfOptional(raw.tierId),
+          name: raw.name,
+          businessName: bfOptional(raw.businessName),
+          contactName: bfOptional(raw.contactName),
+          phone: bfOptional(raw.phone),
+          email: bfOptional(raw.email),
+          address: bfOptional(raw.address),
+          city: bfOptional(raw.city),
+          province: bfOptional(raw.province),
+          creditLimit: bfOptional(raw.creditLimit) ?? '0',
+          paymentTermDays: bfNumber(raw.paymentTermDays) ?? 0,
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Pelanggan ditambahkan', 'Pelanggan grosir siap dipakai.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhTierModal(data) {
+  bfFormModal({
+    title: 'Tambah tier grosir',
+    kicker: 'MKT-10 · Tier',
+    subtitle: 'Tentukan minimal nilai order dan diskon tier.',
+    formId: 'wh-tier-form',
+    submitLabel: 'Simpan tier',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-tier-merchant">Merchant <span>*</span></label>
+        <select id="wh-tier-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-tier-name">Nama tier <span>*</span></label>
+        <input id="wh-tier-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="wh-tier-min">Minimal order</label>
+        <input id="wh-tier-min" name="minOrderValue" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="wh-tier-discount">Diskon (%)</label>
+        <input id="wh-tier-discount" name="discountPercent" type="number" min="0" max="100" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="wh-tier-status">Status</label>
+        <select id="wh-tier-status" name="status">${bfStatusOptions(['active', 'inactive'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/tiers', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          name: raw.name,
+          minOrderValue: bfOptional(raw.minOrderValue) ?? '0',
+          discountPercent: bfOptional(raw.discountPercent) ?? '0',
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Tier dibuat', 'Tier grosir tersimpan.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhProductModal(data) {
+  bfFormModal({
+    title: 'Tambah produk supplier',
+    kicker: 'MKT-10 · Katalog',
+    subtitle: 'Catat produk yang dipasok beserta harga dasar dan MOQ.',
+    formId: 'wh-product-form',
+    submitLabel: 'Simpan produk',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-product-merchant">Merchant <span>*</span></label>
+        <select id="wh-product-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-product-supplier">Supplier <span>*</span></label>
+        <select id="wh-product-supplier" name="supplierId" required>${bfNamedOptions(data.suppliers, 'name', '', 'Pilih supplier')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-product-name">Nama produk <span>*</span></label>
+        <input id="wh-product-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="wh-product-category">Kategori</label>
+        <input id="wh-product-category" name="category" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-product-unit">Satuan</label>
+        <input id="wh-product-unit" name="unit" type="text" value="pcs" />
+      </div>
+      <div class="form-field">
+        <label for="wh-product-price">Harga dasar</label>
+        <input id="wh-product-price" name="basePrice" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="wh-product-moq">MOQ</label>
+        <input id="wh-product-moq" name="minOrderQuantity" type="number" min="0.001" step="0.001" value="1" />
+      </div>
+      <div class="form-field">
+        <label for="wh-product-lead">Lead time (hari)</label>
+        <input id="wh-product-lead" name="leadTimeDays" type="number" min="0" />
+      </div>
+      <div class="form-field">
+        <label for="wh-product-status">Status</label>
+        <select id="wh-product-status" name="status">${bfStatusOptions(['active', 'inactive', 'discontinued'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/supplier-products', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          supplierId: raw.supplierId,
+          name: raw.name,
+          category: bfOptional(raw.category),
+          unit: raw.unit || 'pcs',
+          basePrice: bfOptional(raw.basePrice) ?? '0',
+          minOrderQuantity: bfOptional(raw.minOrderQuantity) ?? '1',
+          leadTimeDays: bfNumber(raw.leadTimeDays),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Produk supplier dibuat', 'Produk masuk katalog supplier.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhPriceListModal(data) {
+  bfFormModal({
+    title: 'Tambah price list',
+    kicker: 'MKT-10 · Harga',
+    subtitle: 'Kelompokkan harga supplier dalam satu periode berlaku.',
+    formId: 'wh-pricelist-form',
+    submitLabel: 'Simpan price list',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-pricelist-merchant">Merchant <span>*</span></label>
+        <select id="wh-pricelist-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-pricelist-supplier">Supplier <span>*</span></label>
+        <select id="wh-pricelist-supplier" name="supplierId" required>${bfNamedOptions(data.suppliers, 'name', '', 'Pilih supplier')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-pricelist-name">Nama price list <span>*</span></label>
+        <input id="wh-pricelist-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="wh-pricelist-from">Berlaku mulai</label>
+        <input id="wh-pricelist-from" name="validFrom" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="wh-pricelist-to">Berlaku sampai</label>
+        <input id="wh-pricelist-to" name="validTo" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="wh-pricelist-status">Status</label>
+        <select id="wh-pricelist-status" name="status">${bfStatusOptions(['draft', 'active', 'expired', 'inactive'], 'draft')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/price-lists', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          supplierId: raw.supplierId,
+          name: raw.name,
+          validFrom: bfOptional(raw.validFrom),
+          validTo: bfOptional(raw.validTo),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Price list dibuat', 'Tambahkan item harga bertingkat.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhPriceItemModal(data) {
+  bfFormModal({
+    title: 'Tambah item harga',
+    kicker: 'MKT-10 · Harga bertingkat',
+    subtitle: 'Harga berlaku untuk kuantitas minimum tertentu.',
+    formId: 'wh-priceitem-form',
+    submitLabel: 'Simpan item harga',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-priceitem-list">Price list <span>*</span></label>
+        <select id="wh-priceitem-list" name="priceListId" required>${bfNamedOptions(data.priceLists, 'name', '', 'Pilih price list')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-priceitem-product">Produk supplier <span>*</span></label>
+        <select id="wh-priceitem-product" name="supplierProductId" required>${bfNamedOptions(data.products, 'name', '', 'Pilih produk')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-priceitem-min">Minimal qty</label>
+        <input id="wh-priceitem-min" name="minQuantity" type="number" min="0.001" step="0.001" value="1" />
+      </div>
+      <div class="form-field">
+        <label for="wh-priceitem-price">Harga satuan <span>*</span></label>
+        <input id="wh-priceitem-price" name="unitPrice" type="number" min="0" step="0.01" required />
+      </div>
+      <div class="form-field">
+        <label for="wh-priceitem-discount">Diskon (%)</label>
+        <input id="wh-priceitem-discount" name="discountPercent" type="number" min="0" max="100" step="0.01" value="0" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/price-list-items', {
+        method: 'POST',
+        body: {
+          priceListId: raw.priceListId,
+          supplierProductId: raw.supplierProductId,
+          minQuantity: bfOptional(raw.minQuantity) ?? '1',
+          unitPrice: raw.unitPrice,
+          discountPercent: bfOptional(raw.discountPercent) ?? '0',
+        },
+      }),
+    success: async () => {
+      showToast('Item harga dibuat', 'Harga bertingkat tersimpan.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhDocumentModal(data) {
+  bfFormModal({
+    title: 'Tambah dokumen supplier',
+    kicker: 'MKT-10 · Dokumen',
+    subtitle: 'Simpan legalitas, pajak, sertifikasi, atau kontrak supplier.',
+    formId: 'wh-document-form',
+    submitLabel: 'Simpan dokumen',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-document-merchant">Merchant <span>*</span></label>
+        <select id="wh-document-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-document-supplier">Supplier <span>*</span></label>
+        <select id="wh-document-supplier" name="supplierId" required>${bfNamedOptions(data.suppliers, 'name', '', 'Pilih supplier')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-document-type">Tipe</label>
+        <select id="wh-document-type" name="documentType">${bfStatusOptions(['legality', 'tax', 'certification', 'insurance', 'contract', 'other'], 'legality')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-document-status">Status</label>
+        <select id="wh-document-status" name="status">${bfStatusOptions(['valid', 'expiring', 'expired', 'revoked'], 'valid')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-document-title">Judul <span>*</span></label>
+        <input id="wh-document-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="wh-document-number">Nomor dokumen</label>
+        <input id="wh-document-number" name="documentNumber" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-document-issued">Tanggal terbit</label>
+        <input id="wh-document-issued" name="issuedAt" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="wh-document-expiry">Berlaku sampai</label>
+        <input id="wh-document-expiry" name="expiresAt" type="date" />
+      </div>
+      <div class="form-field full">
+        <label for="wh-document-url">URL berkas</label>
+        <input id="wh-document-url" name="fileUrl" type="url" placeholder="https://..." />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/supplier-documents', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          supplierId: raw.supplierId,
+          documentType: raw.documentType,
+          status: raw.status,
+          title: raw.title,
+          documentNumber: bfOptional(raw.documentNumber),
+          issuedAt: bfOptional(raw.issuedAt),
+          expiresAt: bfOptional(raw.expiresAt),
+          fileUrl: bfOptional(raw.fileUrl),
+        },
+      }),
+    success: async () => {
+      showToast('Dokumen dibuat', 'Dokumen supplier tersimpan.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhContactModal(data) {
+  bfFormModal({
+    title: 'Tambah kontak supplier',
+    kicker: 'MKT-10 · Kontak',
+    subtitle: 'Catat narahubung supplier dan tandai kontak utama.',
+    formId: 'wh-contact-form',
+    submitLabel: 'Simpan kontak',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-contact-merchant">Merchant <span>*</span></label>
+        <select id="wh-contact-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-contact-supplier">Supplier <span>*</span></label>
+        <select id="wh-contact-supplier" name="supplierId" required>${bfNamedOptions(data.suppliers, 'name', '', 'Pilih supplier')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-contact-name">Nama <span>*</span></label>
+        <input id="wh-contact-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="wh-contact-role">Peran</label>
+        <select id="wh-contact-role" name="role">${bfStatusOptions(['primary', 'sales', 'finance', 'operations', 'support', 'other'], 'other')}</select>
+      </div>
+      <div class="form-field">
+        <label for="wh-contact-position">Jabatan</label>
+        <input id="wh-contact-position" name="position" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-contact-email">Email</label>
+        <input id="wh-contact-email" name="email" type="email" />
+      </div>
+      <div class="form-field">
+        <label for="wh-contact-phone">Telepon</label>
+        <input id="wh-contact-phone" name="phone" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="wh-contact-primary">Kontak utama</label>
+        <select id="wh-contact-primary" name="isPrimary">${bfStatusOptions(['active', 'inactive'], 'inactive')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/supplier-contacts', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          supplierId: raw.supplierId,
+          name: raw.name,
+          role: raw.role,
+          position: bfOptional(raw.position),
+          email: bfOptional(raw.email),
+          phone: bfOptional(raw.phone),
+          isPrimary: raw.isPrimary === 'active',
+        },
+      }),
+    success: async () => {
+      showToast('Kontak dibuat', 'Kontak supplier tersimpan.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+function openWhOrderItemModal(data) {
+  const editableOrders = data.orders.filter(
+    (row) => !['completed', 'cancelled'].includes(row.status),
+  );
+  bfFormModal({
+    title: 'Tambah item pesanan',
+    kicker: 'MKT-10 · Item pesanan',
+    subtitle: 'Item hanya dapat ditambahkan ke pesanan yang masih berjalan.',
+    formId: 'wh-orderitem-form',
+    submitLabel: 'Simpan item',
+    fields: `
+      <div class="form-field full">
+        <label for="wh-orderitem-order">Pesanan <span>*</span></label>
+        <select id="wh-orderitem-order" name="orderId" required>${bfNamedOptions(editableOrders, 'orderNumber', '', 'Pilih pesanan')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-orderitem-product">Produk supplier</label>
+        <select id="wh-orderitem-product" name="supplierProductId">${bfNamedOptions(data.products, 'name', '', 'Tanpa produk supplier')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="wh-orderitem-description">Deskripsi <span>*</span></label>
+        <input id="wh-orderitem-description" name="description" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="wh-orderitem-qty">Kuantitas <span>*</span></label>
+        <input id="wh-orderitem-qty" name="quantity" type="number" min="0.001" step="0.001" required value="1" />
+      </div>
+      <div class="form-field">
+        <label for="wh-orderitem-price">Harga satuan <span>*</span></label>
+        <input id="wh-orderitem-price" name="unitPrice" type="number" min="0" step="0.01" required />
+      </div>
+      <div class="form-field">
+        <label for="wh-orderitem-discount">Diskon (%)</label>
+        <input id="wh-orderitem-discount" name="discountPercent" type="number" min="0" max="100" step="0.01" value="0" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/wholesale/order-items', {
+        method: 'POST',
+        body: {
+          orderId: raw.orderId,
+          supplierProductId: bfOptional(raw.supplierProductId),
+          description: raw.description,
+          quantity: raw.quantity,
+          unitPrice: raw.unitPrice,
+          discountPercent: bfOptional(raw.discountPercent) ?? '0',
+        },
+      }),
+    success: async () => {
+      showToast('Item ditambahkan', 'Total pesanan dihitung ulang.');
+      await loadWholesale(true);
+    },
+  });
+}
+
+async function whRunAction(action, id) {
+  try {
+    await api(`/wholesale/orders/${id}/${action}`, { method: 'POST', body: {} });
+    const labels = {
+      confirm: 'dikonfirmasi',
+      process: 'diproses',
+      ship: 'dikirim',
+      complete: 'diselesaikan',
+      cancel: 'dibatalkan',
+    };
+    showToast('Pesanan diperbarui', `Pesanan grosir ${labels[action] ?? 'diperbarui'}.`);
+    await loadWholesale(true);
+  } catch (error) {
+    showToast('Aksi gagal', error.message, 'error');
+  }
+}
+
 /* -------------------------------- Events ------------------------------ */
 
 function bindEvents() {
@@ -16173,6 +17050,27 @@ function bindEvents() {
     });
   }
 
+  $('#refresh-wh-all')?.addEventListener('click', () => loadWholesale(true));
+  for (const [selector, open] of [
+    ['#create-wh-order-button', openWhOrderModal],
+    ['#create-wh-customer-button', openWhCustomerModal],
+    ['#create-wh-tier-button', openWhTierModal],
+    ['#create-wh-product-button', openWhProductModal],
+    ['#create-wh-pricelist-button', openWhPriceListModal],
+    ['#create-wh-priceitem-button', openWhPriceItemModal],
+    ['#create-wh-document-button', openWhDocumentModal],
+    ['#create-wh-contact-button', openWhContactModal],
+    ['#create-wh-orderitem-button', openWhOrderItemModal],
+  ]) {
+    $(selector)?.addEventListener('click', async () => {
+      try {
+        open(await bfWholesaleData());
+      } catch (error) {
+        showToast('Gagal memuat data pendukung', error.message, 'error');
+      }
+    });
+  }
+
   $('#audit-search').addEventListener(
     'input',
     debounce((event) => {
@@ -16304,6 +17202,11 @@ function bindEvents() {
       loadLogistics(true);
       return;
     }
+    const retryWh = event.target.closest('[data-wh-retry]');
+    if (retryWh) {
+      loadWholesale(true);
+      return;
+    }
 
     const intAction = event.target.closest('[data-int-action]');
     if (intAction) {
@@ -16338,6 +17241,11 @@ function bindEvents() {
     const logAction = event.target.closest('[data-log-action]');
     if (logAction) {
       void logRunAction(logAction.dataset.logAction, logAction.dataset.logId);
+      return;
+    }
+    const whAction = event.target.closest('[data-wh-action]');
+    if (whAction) {
+      void whRunAction(whAction.dataset.whAction, whAction.dataset.whId);
       return;
     }
 

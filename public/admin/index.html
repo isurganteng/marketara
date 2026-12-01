@@ -190,6 +190,10 @@
             <svg class="icon"><use href="#i-pos"></use></svg>
             <span>Logistik</span>
           </button>
+          <button class="nav-item" type="button" data-view="wholesale">
+            <svg class="icon"><use href="#i-store"></use></svg>
+            <span>Grosir</span>
+          </button>
           <button class="nav-item" type="button" data-view="marketing">
             <svg class="icon"><use href="#i-store"></use></svg>
             <span>Pemasaran</span>
@@ -1817,6 +1821,147 @@
                 </div>
               </div>
               <div class="table-host" id="log-tracking-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+          </section>
+
+          <section class="view" id="view-wholesale" hidden>
+            <div class="section-head">
+              <div>
+                <p class="panel-kicker">MKT-10 · Supplier &amp; grosir</p>
+                <h2>Grosir</h2>
+                <p class="section-text">Kelola katalog produk supplier, price list, dokumen, kontak, tier, pelanggan grosir, dan pesanan grosir.</p>
+              </div>
+              <div class="section-actions">
+                <button class="icon-button" id="refresh-wh-all" type="button" aria-label="Segarkan grosir" title="Segarkan">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card" data-tone="green">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-receipt"></use></svg></span><span class="stat-trend">Pesanan</span></div>
+                <p class="stat-label">Total pesanan grosir</p>
+                <p class="stat-value" id="wh-stat-orders">-</p>
+                <p class="stat-sub">Seluruh pesanan.</p>
+              </article>
+              <article class="stat-card" data-tone="blue">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-pos"></use></svg></span><span class="stat-trend">Berjalan</span></div>
+                <p class="stat-label">Pesanan berjalan</p>
+                <p class="stat-value" id="wh-stat-open">-</p>
+                <p class="stat-sub">Belum selesai.</p>
+              </article>
+              <article class="stat-card" data-tone="gold">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-merchants"></use></svg></span><span class="stat-trend">Pelanggan</span></div>
+                <p class="stat-label">Pelanggan grosir</p>
+                <p class="stat-value" id="wh-stat-customers">-</p>
+                <p class="stat-sub">Aktif terdaftar.</p>
+              </article>
+              <article class="stat-card" data-tone="rose">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-wallet"></use></svg></span><span class="stat-trend">Price list</span></div>
+                <p class="stat-label">Price list aktif</p>
+                <p class="stat-value" id="wh-stat-pricelists">-</p>
+                <p class="stat-sub">Berlaku saat ini.</p>
+              </article>
+            </div>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pesanan</p><h3>Pesanan grosir</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-order-count" hidden>0 pesanan</span>
+                  <button class="button button-primary button-sm" id="create-wh-order-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pesanan</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-orders-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pelanggan</p><h3>Pelanggan grosir</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-customer-count" hidden>0 pelanggan</span>
+                  <button class="button button-primary button-sm" id="create-wh-customer-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pelanggan</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-customers-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Tier</p><h3>Tier grosir</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-tier-count" hidden>0 tier</span>
+                  <button class="button button-primary button-sm" id="create-wh-tier-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Tier</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-tiers-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Katalog supplier</p><h3>Produk supplier</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-product-count" hidden>0 produk</span>
+                  <button class="button button-primary button-sm" id="create-wh-product-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Produk</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-products-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Harga</p><h3>Price list supplier</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-pricelist-count" hidden>0 price list</span>
+                  <button class="button button-primary button-sm" id="create-wh-pricelist-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Price list</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-pricelists-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Item harga</p><h3>Harga bertingkat</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-priceitem-count" hidden>0 item</span>
+                  <button class="button button-primary button-sm" id="create-wh-priceitem-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Item harga</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-priceitems-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Dokumen</p><h3>Dokumen supplier</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-document-count" hidden>0 dokumen</span>
+                  <button class="button button-primary button-sm" id="create-wh-document-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Dokumen</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-documents-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Kontak</p><h3>Kontak supplier</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-contact-count" hidden>0 kontak</span>
+                  <button class="button button-primary button-sm" id="create-wh-contact-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Kontak</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-contacts-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Item pesanan</p><h3>Item pesanan grosir</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="wh-orderitem-count" hidden>0 item</span>
+                  <button class="button button-primary button-sm" id="create-wh-orderitem-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Item pesanan</button>
+                </div>
+              </div>
+              <div class="table-host" id="wh-orderitems-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
             </article>
           </section>
 

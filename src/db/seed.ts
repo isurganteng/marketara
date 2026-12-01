@@ -260,6 +260,21 @@ const PERMISSIONS: PermissionSeed[] = [
     name: 'Delete logistics records and manage delivery settings',
     module: 'logistics',
   },
+  {
+    code: 'wholesale:read',
+    name: 'View supplier catalogs, price lists, documents, and wholesale orders',
+    module: 'wholesale',
+  },
+  {
+    code: 'wholesale:write',
+    name: 'Create supplier catalog entries, price lists, wholesale customers, and orders',
+    module: 'wholesale',
+  },
+  {
+    code: 'wholesale:manage',
+    name: 'Delete wholesale records and manage supplier master data',
+    module: 'wholesale',
+  },
 ];
 
 const MEMBER_PERMISSIONS = [
@@ -286,6 +301,9 @@ const MEMBER_PERMISSIONS = [
   'logistics:read',
   'logistics:write',
   'logistics:manage',
+  'wholesale:read',
+  'wholesale:write',
+  'wholesale:manage',
   'marketing:read',
   'marketing:write',
   'marketing:manage',
@@ -334,6 +352,7 @@ const ROLE_SEEDS: Array<{ code: string; name: string; description: string; permi
       'inventory:read',
       'supply_chain:read',
       'logistics:read',
+      'wholesale:read',
       'marketing:read',
       'crm:read',
       'business:read',

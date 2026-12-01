@@ -17,6 +17,7 @@ const VIEW_TITLES = {
   wholesale: 'Grosir',
   services: 'Layanan',
   intelligence: 'Intelijen',
+  'cross-commerce': 'Afiliasi',
   marketing: 'Pemasaran',
   crm: 'CRM',
   business: 'Bisnis',
@@ -316,6 +317,7 @@ const state = {
   wholesale: null,
   services: null,
   intelligence: null,
+  crossCommerce: null,
   audit: null,
   pendingCount: 0,
   canWriteCommerce: false,
@@ -356,6 +358,8 @@ const state = {
   canManageServices: false,
   canWriteIntelligence: false,
   canManageIntelligence: false,
+  canWriteCrossCommerce: false,
+  canManageCrossCommerce: false,
   sequences: {
     overview: 0,
     markets: 0,
@@ -381,6 +385,7 @@ const state = {
     wholesale: 0,
     services: 0,
     intelligence: 0,
+    crossCommerce: 0,
     audit: 0,
   },
   filters: {
@@ -718,6 +723,8 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('service:read');
   const canIntelligence =
     permissions.includes('*') || permissions.includes('intelligence:read');
+  const canCrossCommerce =
+    permissions.includes('*') || permissions.includes('cross_commerce:read');
   state.canWriteCommerce = permissions.includes('*') || permissions.includes('commerce:write');
   state.canManageCommerce = permissions.includes('*') || permissions.includes('commerce:manage');
   state.canWritePayments = permissions.includes('*') || permissions.includes('payment:write');
@@ -774,6 +781,10 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('intelligence:write');
   state.canManageIntelligence =
     permissions.includes('*') || permissions.includes('intelligence:manage');
+  state.canWriteCrossCommerce =
+    permissions.includes('*') || permissions.includes('cross_commerce:write');
+  state.canManageCrossCommerce =
+    permissions.includes('*') || permissions.includes('cross_commerce:manage');
   const commerceNav = $('[data-view="commerce"]');
   if (commerceNav) commerceNav.hidden = !canCommerce;
   const ordersNav = $('[data-view="orders"]');
@@ -814,6 +825,8 @@ function applyProfile(profile) {
   if (servicesNav) servicesNav.hidden = !canServices;
   const intelligenceNav = $('[data-view="intelligence"]');
   if (intelligenceNav) intelligenceNav.hidden = !canIntelligence;
+  const crossCommerceNav = $('[data-view="cross-commerce"]');
+  if (crossCommerceNav) crossCommerceNav.hidden = !canCrossCommerce;
   for (const selector of [
     '#create-mkt-campaign-button',
     '#create-mkt-promotion-button',
@@ -967,6 +980,20 @@ function applyProfile(profile) {
   ]) {
     const button = $(selector);
     if (button) button.hidden = !state.canWriteIntelligence;
+  }
+  for (const selector of [
+    '#create-cc-bundle-button',
+    '#create-cc-bundle-item-button',
+    '#create-cc-bundle-order-button',
+    '#create-cc-program-button',
+    '#create-cc-affiliate-button',
+    '#create-cc-enrollment-button',
+    '#create-cc-link-button',
+    '#create-cc-conversion-button',
+    '#create-cc-payout-button',
+  ]) {
+    const button = $(selector);
+    if (button) button.hidden = !state.canWriteCrossCommerce;
   }
   for (const selector of [
     '#create-sc-supplier-button',
@@ -1164,6 +1191,7 @@ function loadView(view) {
   if (view === 'wholesale') return loadWholesale(true);
   if (view === 'services') return loadServices(true);
   if (view === 'intelligence') return loadIntelligence(true);
+  if (view === 'cross-commerce') return loadCrossCommerce(true);
   if (view === 'audit') return loadAudit();
   return undefined;
 }
@@ -11101,6 +11129,11 @@ const BF_STATUS_LABELS = {
   dismissed: 'Diabaikan',
   generating: 'Membuat',
   ready: 'Siap',
+  creator: 'Kreator',
+  storefront: 'Storefront',
+  bundle: 'Bundel',
+  tiered: 'Bertingkat',
+  ended: 'Berakhir',
 };
 
 function bfStatus(value) {
@@ -11271,6 +11304,11 @@ async function bfServicesData() {
 async function bfIntelligenceData() {
   if (!state.intelligence) await loadIntelligence(true);
   return state.intelligence;
+}
+
+async function bfCrossCommerceData() {
+  if (!state.crossCommerce) await loadCrossCommerce(true);
+  return state.crossCommerce;
 }
 
 /* ------------------------------- Bisnis ------------------------------- */
@@ -18235,6 +18273,831 @@ async function inRunAction(action, id) {
   }
 }
 
+/* ---------------------------- Lintas merchant -------------------------- */
+
+const CC_TABLES = [
+  '#cc-bundles-table',
+  '#cc-bundle-items-table',
+  '#cc-bundle-orders-table',
+  '#cc-programs-table',
+  '#cc-affiliates-table',
+  '#cc-enrollments-table',
+  '#cc-links-table',
+  '#cc-conversions-table',
+  '#cc-payouts-table',
+];
+
+async function loadCrossCommerce(force = false) {
+  const sequence = ++state.sequences.crossCommerce;
+  if (!force && state.crossCommerce) {
+    renderCrossCommerce();
+    return;
+  }
+  for (const selector of CC_TABLES) {
+    const host = $(selector);
+    if (host) host.innerHTML = tableLoading(2);
+  }
+  try {
+    const results = await Promise.all([
+      api('/cross-commerce/bundles?limit=100'),
+      api('/cross-commerce/bundle-items?limit=100'),
+      api('/cross-commerce/bundle-orders?limit=100'),
+      api('/cross-commerce/programs?limit=100'),
+      api('/cross-commerce/affiliates?limit=100'),
+      api('/cross-commerce/enrollments?limit=100'),
+      api('/cross-commerce/links?limit=100'),
+      api('/cross-commerce/conversions?limit=100'),
+      api('/cross-commerce/payouts?limit=100'),
+      api('/merchants?limit=100'),
+    ]);
+    if (sequence !== state.sequences.crossCommerce) return;
+    state.crossCommerce = {
+      bundles: results[0].data ?? [],
+      bundleItems: results[1].data ?? [],
+      bundleOrders: results[2].data ?? [],
+      programs: results[3].data ?? [],
+      affiliates: results[4].data ?? [],
+      enrollments: results[5].data ?? [],
+      links: results[6].data ?? [],
+      conversions: results[7].data ?? [],
+      payouts: results[8].data ?? [],
+      merchants: results[9].data ?? [],
+    };
+    renderCrossCommerce();
+  } catch (error) {
+    if (sequence !== state.sequences.crossCommerce) return;
+    for (const selector of CC_TABLES) {
+      const host = $(selector);
+      if (host) host.innerHTML = errorState(error.message, 'data-cc-retry');
+    }
+    showToast('Gagal memuat afiliasi', error.message, 'error');
+  }
+}
+
+function renderCrossCommerce() {
+  const data = state.crossCommerce;
+  if (!data) return;
+  const activeBundles = data.bundles.filter((row) => row.status === 'active').length;
+  const activePrograms = data.programs.filter((row) => row.status === 'active').length;
+  const pendingConversions = data.conversions.filter((row) => row.status === 'pending').length;
+  const requestedPayouts = data.payouts.filter((row) => row.status === 'requested').length;
+
+  scSetText('#cc-stat-bundles', formatNumber(activeBundles));
+  scSetText('#cc-stat-programs', formatNumber(activePrograms));
+  scSetText('#cc-stat-conversions', formatNumber(pendingConversions));
+  scSetText('#cc-stat-payouts', formatNumber(requestedPayouts));
+  scSetBadge('#cc-bundle-count', data.bundles.length, 'bundel');
+  scSetBadge('#cc-bundle-item-count', data.bundleItems.length, 'item');
+  scSetBadge('#cc-bundle-order-count', data.bundleOrders.length, 'pesanan');
+  scSetBadge('#cc-program-count', data.programs.length, 'program');
+  scSetBadge('#cc-affiliate-count', data.affiliates.length, 'afiliasi');
+  scSetBadge('#cc-enrollment-count', data.enrollments.length, 'pendaftaran');
+  scSetBadge('#cc-link-count', data.links.length, 'tautan');
+  scSetBadge('#cc-conversion-count', data.conversions.length, 'konversi');
+  scSetBadge('#cc-payout-count', data.payouts.length, 'pembayaran');
+
+  scRenderTable(
+    '#cc-bundles-table',
+    ['Bundel', 'Kurator', 'Harga', 'Periode', 'Status'],
+    data.bundles,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.curatorName ?? 'Global')}</td>
+        <td>${bfMoney(row.price, row.currency)}</td>
+        <td class="cell-muted">${escapeHtml(row.startsAt ? formatDate(row.startsAt) : '—')} – ${escapeHtml(row.endsAt ? formatDate(row.endsAt) : '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada bundel lintas merchant',
+    'Bundel menggabungkan produk dari beberapa merchant.',
+  );
+
+  scRenderTable(
+    '#cc-bundle-items-table',
+    ['Item', 'Bundel', 'Merchant', 'Qty', 'Harga'],
+    data.bundleItems,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span></td>
+        <td>${escapeHtml(row.bundleName ?? '—')}</td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${escapeHtml(String(row.quantity))}</td>
+        <td>${bfMoney(row.unitPrice)}</td>
+      </tr>
+    `,
+    'Belum ada item bundel',
+    'Tambahkan produk merchant ke dalam bundel.',
+  );
+
+  scRenderTable(
+    '#cc-bundle-orders-table',
+    ['Pesanan', 'Bundel', 'Pelanggan', 'Total', 'Status', 'Aksi'],
+    data.bundleOrders,
+    (row) => {
+      const actions = [];
+      if (state.canWriteCrossCommerce) {
+        if (row.status === 'pending') {
+          actions.push(
+            scButton('Konfirmasi', `data-cc-action="order-confirm" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'confirmed') {
+          actions.push(
+            scButton('Proses', `data-cc-action="order-process" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (['confirmed', 'processing'].includes(row.status)) {
+          actions.push(
+            scButton('Selesai', `data-cc-action="order-complete" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (['pending', 'confirmed', 'processing'].includes(row.status)) {
+          actions.push(
+            scButton('Batal', `data-cc-action="order-cancel" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td><span class="cell-main cell-code">${escapeHtml(row.orderNumber)}</span><span class="cell-sub cell-muted">${escapeHtml(formatDateTime(row.createdAt))}</span></td>
+          <td>${escapeHtml(row.bundleName ?? '—')}</td>
+          <td><span class="cell-main">${escapeHtml(row.customerName)}</span><span class="cell-sub cell-muted">${escapeHtml(row.customerEmail ?? row.customerPhone ?? '')}</span></td>
+          <td>${bfMoney(row.total, row.currency)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada pesanan bundel',
+    'Pesanan bundel mencatat pembelian lintas merchant.',
+  );
+
+  scRenderTable(
+    '#cc-programs-table',
+    ['Program', 'Merchant', 'Komisi', 'Cookie', 'Status'],
+    data.programs,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${bfStatus(row.commissionType)} · ${escapeHtml(String(row.commissionRate))}% / ${bfMoney(row.fixedCommission)}</td>
+        <td>${formatNumber(row.cookieDays)} hari</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada program afiliasi',
+    'Program menentukan komisi dan masa cookie afiliasi.',
+  );
+
+  scRenderTable(
+    '#cc-affiliates-table',
+    ['Afiliasi', 'Tipe', 'Kontak', 'Status'],
+    data.affiliates,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${bfStatus(row.type)}</td>
+        <td><span class="cell-main">${escapeHtml(row.email ?? '—')}</span><span class="cell-sub cell-muted">${escapeHtml(row.phone ?? '')}</span></td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada afiliasi',
+    'Daftarkan kreator atau mitra pemasaran.',
+  );
+
+  scRenderTable(
+    '#cc-enrollments-table',
+    ['Afiliasi', 'Program', 'Merchant', 'Status', 'Aksi'],
+    data.enrollments,
+    (row) => {
+      const actions = [];
+      if (state.canWriteCrossCommerce) {
+        if (row.status === 'pending') {
+          actions.push(
+            scButton('Setujui', `data-cc-action="enrollment-approve" data-cc-id="${escapeHtml(row.id)}"`),
+            scButton('Tolak', `data-cc-action="enrollment-reject" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'approved') {
+          actions.push(
+            scButton('Nonaktifkan', `data-cc-action="enrollment-deactivate" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td><span class="cell-main">${escapeHtml(row.affiliateName ?? '—')}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+          <td>${escapeHtml(row.programName ?? '—')}</td>
+          <td>${escapeHtml(row.merchantName ?? '—')}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada pendaftaran afiliasi',
+    'Afiliasi mendaftar ke program sebelum membuat tautan.',
+  );
+
+  scRenderTable(
+    '#cc-links-table',
+    ['Tautan', 'Afiliasi', 'Program', 'Target', 'Klik', 'Konversi', 'Status'],
+    data.links,
+    (row) => `
+      <tr>
+        <td><span class="cell-main cell-code">${escapeHtml(row.code)}</span><span class="cell-sub cell-muted">${escapeHtml(row.url ?? '')}</span></td>
+        <td>${escapeHtml(row.affiliateName ?? '—')}</td>
+        <td>${escapeHtml(row.programName ?? '—')}</td>
+        <td>${bfStatus(row.targetType)}</td>
+        <td>${formatNumber(row.clickCount)}</td>
+        <td>${formatNumber(row.conversionCount)}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada tautan afiliasi',
+    'Tautan melacak klik dan konversi afiliasi.',
+  );
+
+  scRenderTable(
+    '#cc-conversions-table',
+    ['Afiliasi', 'Program', 'Nilai order', 'Komisi', 'Status', 'Aksi'],
+    data.conversions,
+    (row) => {
+      const actions = [];
+      if (state.canWriteCrossCommerce) {
+        if (row.status === 'pending') {
+          actions.push(
+            scButton('Setujui', `data-cc-action="conversion-approve" data-cc-id="${escapeHtml(row.id)}"`),
+            scButton('Tolak', `data-cc-action="conversion-reject" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status === 'approved') {
+          actions.push(
+            scButton('Bayar', `data-cc-action="conversion-pay" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td>${escapeHtml(row.affiliateName ?? '—')}</td>
+          <td>${escapeHtml(row.programName ?? '—')}</td>
+          <td>${bfMoney(row.orderAmount, row.currency)}</td>
+          <td>${bfMoney(row.commissionAmount, row.currency)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada konversi',
+    'Konversi mencatat penjualan yang berasal dari tautan afiliasi.',
+  );
+
+  scRenderTable(
+    '#cc-payouts-table',
+    ['Pembayaran', 'Afiliasi', 'Merchant', 'Nominal', 'Status', 'Aksi'],
+    data.payouts,
+    (row) => {
+      const actions = [];
+      if (state.canWriteCrossCommerce) {
+        if (row.status === 'requested') {
+          actions.push(
+            scButton('Proses', `data-cc-action="payout-process" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (['requested', 'processing'].includes(row.status)) {
+          actions.push(
+            scButton('Bayar', `data-cc-action="payout-pay" data-cc-id="${escapeHtml(row.id)}"`),
+            scButton('Tolak', `data-cc-action="payout-reject" data-cc-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td><span class="cell-main cell-code">${escapeHtml(row.payoutNumber)}</span></td>
+          <td>${escapeHtml(row.affiliateName ?? '—')}</td>
+          <td>${escapeHtml(row.merchantName ?? '—')}</td>
+          <td>${bfMoney(row.amount, row.currency)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada pembayaran komisi',
+    'Pembayaran komisi menyelesaikan konversi yang disetujui.',
+  );
+}
+
+function openCcBundleModal(data) {
+  bfFormModal({
+    title: 'Tambah bundel',
+    kicker: 'MKT-16 · Bundel',
+    subtitle: 'Bundel dapat dikurasi merchant atau platform.',
+    formId: 'cc-bundle-form',
+    submitLabel: 'Simpan bundel',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-bundle-curator">Kurator</label>
+        <select id="cc-bundle-curator" name="curatorMerchantId">${bfMerchantOptions(data.merchants, '')}</select>
+        <small class="form-hint">Kosongkan untuk bundel global (admin).</small>
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-name">Nama <span>*</span></label>
+        <input id="cc-bundle-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-price">Harga</label>
+        <input id="cc-bundle-price" name="price" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field full">
+        <label for="cc-bundle-description">Deskripsi</label>
+        <textarea id="cc-bundle-description" name="description" rows="2"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-status">Status</label>
+        <select id="cc-bundle-status" name="status">${bfStatusOptions(['draft', 'active', 'paused', 'archived'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-start">Mulai</label>
+        <input id="cc-bundle-start" name="startsAt" type="datetime-local" />
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-end">Berakhir</label>
+        <input id="cc-bundle-end" name="endsAt" type="datetime-local" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/bundles', {
+        method: 'POST',
+        body: {
+          curatorMerchantId: bfOptional(raw.curatorMerchantId),
+          name: raw.name,
+          price: bfOptional(raw.price) ?? '0',
+          description: bfOptional(raw.description),
+          status: raw.status,
+          startsAt: bfOptional(raw.startsAt),
+          endsAt: bfOptional(raw.endsAt),
+        },
+      }),
+    success: async () => {
+      showToast('Bundel dibuat', 'Bundel siap diisi item.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcBundleItemModal(data) {
+  bfFormModal({
+    title: 'Tambah item bundel',
+    kicker: 'MKT-16 · Item bundel',
+    subtitle: 'Item dapat berasal dari merchant mana pun dalam bundel.',
+    formId: 'cc-bundle-item-form',
+    submitLabel: 'Simpan item',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-bundle-item-bundle">Bundel <span>*</span></label>
+        <select id="cc-bundle-item-bundle" name="bundleId" required>${bfNamedOptions(data.bundles, 'name', '', 'Pilih bundel')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-item-merchant">Merchant <span>*</span></label>
+        <select id="cc-bundle-item-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-item-name">Nama item <span>*</span></label>
+        <input id="cc-bundle-item-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-item-qty">Kuantitas</label>
+        <input id="cc-bundle-item-qty" name="quantity" type="number" min="0.001" step="0.001" value="1" />
+      </div>
+      <div class="form-field">
+        <label for="cc-bundle-item-price">Harga satuan</label>
+        <input id="cc-bundle-item-price" name="unitPrice" type="number" min="0" step="0.01" value="0" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/bundle-items', {
+        method: 'POST',
+        body: {
+          bundleId: raw.bundleId,
+          merchantId: raw.merchantId,
+          name: raw.name,
+          quantity: bfOptional(raw.quantity) ?? '1',
+          unitPrice: bfOptional(raw.unitPrice) ?? '0',
+        },
+      }),
+    success: async () => {
+      showToast('Item bundel dibuat', 'Item ditambahkan ke bundel.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcBundleOrderModal(data) {
+  const activeBundles = data.bundles.filter((row) => row.status === 'active');
+  bfFormModal({
+    title: 'Buat pesanan bundel',
+    kicker: 'MKT-16 · Pesanan bundel',
+    subtitle: 'Pesanan hanya untuk bundel aktif.',
+    formId: 'cc-bundle-order-form',
+    submitLabel: 'Simpan pesanan',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-order-bundle">Bundel <span>*</span></label>
+        <select id="cc-order-bundle" name="bundleId" required>${bfNamedOptions(activeBundles, 'name', '', 'Pilih bundel')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-order-name">Nama pelanggan <span>*</span></label>
+        <input id="cc-order-name" name="customerName" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="cc-order-email">Email</label>
+        <input id="cc-order-email" name="customerEmail" type="email" />
+      </div>
+      <div class="form-field">
+        <label for="cc-order-phone">Telepon</label>
+        <input id="cc-order-phone" name="customerPhone" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="cc-order-qty">Kuantitas</label>
+        <input id="cc-order-qty" name="quantity" type="number" min="1" value="1" />
+      </div>
+      <div class="form-field">
+        <label for="cc-order-price">Harga satuan</label>
+        <input id="cc-order-price" name="unitPrice" type="number" min="0" step="0.01" />
+        <small class="form-hint">Kosongkan untuk harga bundel.</small>
+      </div>
+      <div class="form-field full">
+        <label for="cc-order-address">Alamat kirim</label>
+        <textarea id="cc-order-address" name="shippingAddress" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/bundle-orders', {
+        method: 'POST',
+        body: {
+          bundleId: raw.bundleId,
+          customerName: raw.customerName,
+          customerEmail: bfOptional(raw.customerEmail),
+          customerPhone: bfOptional(raw.customerPhone),
+          quantity: bfNumber(raw.quantity) ?? 1,
+          unitPrice: bfOptional(raw.unitPrice),
+          shippingAddress: bfOptional(raw.shippingAddress),
+        },
+      }),
+    success: async () => {
+      showToast('Pesanan dibuat', 'Pesanan bundel tersimpan.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcProgramModal(data) {
+  bfFormModal({
+    title: 'Tambah program afiliasi',
+    kicker: 'MKT-16 · Program',
+    subtitle: 'Tentukan komisi persentase, tetap, atau bertingkat.',
+    formId: 'cc-program-form',
+    submitLabel: 'Simpan program',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-program-merchant">Merchant <span>*</span></label>
+        <select id="cc-program-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="cc-program-name">Nama <span>*</span></label>
+        <input id="cc-program-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="cc-program-type">Tipe komisi</label>
+        <select id="cc-program-type" name="commissionType">${bfStatusOptions(['percentage', 'fixed', 'tiered'], 'percentage')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-program-rate">Rate (%)</label>
+        <input id="cc-program-rate" name="commissionRate" type="number" min="0" max="100" step="0.01" value="5" />
+      </div>
+      <div class="form-field">
+        <label for="cc-program-fixed">Komisi tetap</label>
+        <input id="cc-program-fixed" name="fixedCommission" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="cc-program-cookie">Cookie (hari)</label>
+        <input id="cc-program-cookie" name="cookieDays" type="number" min="1" value="30" />
+      </div>
+      <div class="form-field">
+        <label for="cc-program-min">Minimal payout</label>
+        <input id="cc-program-min" name="minPayout" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="cc-program-status">Status</label>
+        <select id="cc-program-status" name="status">${bfStatusOptions(['draft', 'active', 'paused', 'ended'], 'draft')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/programs', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          name: raw.name,
+          commissionType: raw.commissionType,
+          commissionRate: bfOptional(raw.commissionRate) ?? '0',
+          fixedCommission: bfOptional(raw.fixedCommission) ?? '0',
+          cookieDays: bfNumber(raw.cookieDays) ?? 30,
+          minPayout: bfOptional(raw.minPayout) ?? '0',
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Program dibuat', 'Program afiliasi tersimpan.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcAffiliateModal() {
+  bfFormModal({
+    title: 'Tambah afiliasi',
+    kicker: 'MKT-16 · Afiliasi',
+    subtitle: 'Afiliasi dapat berupa individu, usaha, kreator, atau mitra.',
+    formId: 'cc-affiliate-form',
+    submitLabel: 'Simpan afiliasi',
+    fields: `
+      <div class="form-field">
+        <label for="cc-affiliate-name">Nama <span>*</span></label>
+        <input id="cc-affiliate-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="cc-affiliate-type">Tipe</label>
+        <select id="cc-affiliate-type" name="type">${bfStatusOptions(['individual', 'business', 'creator', 'partner'], 'individual')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-affiliate-email">Email</label>
+        <input id="cc-affiliate-email" name="email" type="email" />
+      </div>
+      <div class="form-field">
+        <label for="cc-affiliate-phone">Telepon</label>
+        <input id="cc-affiliate-phone" name="phone" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="cc-affiliate-method">Metode payout</label>
+        <input id="cc-affiliate-method" name="payoutMethod" type="text" placeholder="bank_transfer" />
+      </div>
+      <div class="form-field">
+        <label for="cc-affiliate-status">Status</label>
+        <select id="cc-affiliate-status" name="status">${bfStatusOptions(['pending', 'active', 'suspended', 'rejected'], 'pending')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/affiliates', {
+        method: 'POST',
+        body: {
+          name: raw.name,
+          type: raw.type,
+          email: bfOptional(raw.email),
+          phone: bfOptional(raw.phone),
+          payoutMethod: bfOptional(raw.payoutMethod),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Afiliasi dibuat', 'Afiliasi siap mendaftar program.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcEnrollmentModal(data) {
+  bfFormModal({
+    title: 'Daftarkan afiliasi',
+    kicker: 'MKT-16 · Pendaftaran',
+    subtitle: 'Afiliasi harus disetujui sebelum membuat tautan.',
+    formId: 'cc-enrollment-form',
+    submitLabel: 'Simpan pendaftaran',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-enrollment-merchant">Merchant <span>*</span></label>
+        <select id="cc-enrollment-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-enrollment-program">Program <span>*</span></label>
+        <select id="cc-enrollment-program" name="programId" required>${bfNamedOptions(data.programs, 'name', '', 'Pilih program')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-enrollment-affiliate">Afiliasi <span>*</span></label>
+        <select id="cc-enrollment-affiliate" name="affiliateId" required>${bfNamedOptions(data.affiliates, 'name', '', 'Pilih afiliasi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-enrollment-status">Status</label>
+        <select id="cc-enrollment-status" name="status">${bfStatusOptions(['pending', 'approved'], 'pending')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/enrollments', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          programId: raw.programId,
+          affiliateId: raw.affiliateId,
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Pendaftaran dibuat', 'Afiliasi terdaftar pada program.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcLinkModal(data) {
+  const approved = data.enrollments.filter((row) => row.status === 'approved');
+  bfFormModal({
+    title: 'Tambah tautan afiliasi',
+    kicker: 'MKT-16 · Tautan',
+    subtitle: 'Tautan hanya untuk pendaftaran yang sudah disetujui.',
+    formId: 'cc-link-form',
+    submitLabel: 'Simpan tautan',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-link-enrollment">Pendaftaran <span>*</span></label>
+        <select id="cc-link-enrollment" name="enrollmentId" required>${bfNamedOptions(approved, 'code', '', 'Pilih pendaftaran')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-link-target-type">Target</label>
+        <select id="cc-link-target-type" name="targetType">${bfStatusOptions(['product', 'storefront', 'bundle', 'merchant'], 'product')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-link-target-id">ID target</label>
+        <input id="cc-link-target-id" name="targetId" type="text" placeholder="UUID target (opsional)" />
+      </div>
+      <div class="form-field full">
+        <label for="cc-link-url">URL</label>
+        <input id="cc-link-url" name="url" type="url" placeholder="https://..." />
+      </div>
+      <div class="form-field">
+        <label for="cc-link-status">Status</label>
+        <select id="cc-link-status" name="status">${bfStatusOptions(['active', 'inactive'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/links', {
+        method: 'POST',
+        body: {
+          enrollmentId: raw.enrollmentId,
+          targetType: raw.targetType,
+          targetId: bfOptional(raw.targetId),
+          url: bfOptional(raw.url),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Tautan dibuat', 'Tautan afiliasi siap dibagikan.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcConversionModal(data) {
+  bfFormModal({
+    title: 'Tambah konversi',
+    kicker: 'MKT-16 · Konversi',
+    subtitle: 'Komisi dihitung dari program dan nilai order.',
+    formId: 'cc-conversion-form',
+    submitLabel: 'Simpan konversi',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-conversion-link">Tautan <span>*</span></label>
+        <select id="cc-conversion-link" name="linkId" required>${bfNamedOptions(data.links, 'code', '', 'Pilih tautan')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-conversion-order">ID order</label>
+        <input id="cc-conversion-order" name="orderId" type="text" placeholder="UUID order (opsional)" />
+      </div>
+      <div class="form-field">
+        <label for="cc-conversion-amount">Nilai order <span>*</span></label>
+        <input id="cc-conversion-amount" name="orderAmount" type="number" min="0" step="0.01" required />
+      </div>
+      <div class="form-field">
+        <label for="cc-conversion-status">Status</label>
+        <select id="cc-conversion-status" name="status">${bfStatusOptions(['pending', 'approved'], 'pending')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/conversions', {
+        method: 'POST',
+        body: {
+          linkId: raw.linkId,
+          orderId: bfOptional(raw.orderId),
+          orderAmount: raw.orderAmount,
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Konversi dibuat', 'Komisi afiliasi dihitung otomatis.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+function openCcPayoutModal(data) {
+  bfFormModal({
+    title: 'Buat pembayaran komisi',
+    kicker: 'MKT-16 · Pembayaran',
+    subtitle: 'Kosongkan nominal untuk menghitung dari konversi disetujui.',
+    formId: 'cc-payout-form',
+    submitLabel: 'Simpan pembayaran',
+    fields: `
+      <div class="form-field full">
+        <label for="cc-payout-merchant">Merchant <span>*</span></label>
+        <select id="cc-payout-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-payout-affiliate">Afiliasi <span>*</span></label>
+        <select id="cc-payout-affiliate" name="affiliateId" required>${bfNamedOptions(data.affiliates, 'name', '', 'Pilih afiliasi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="cc-payout-amount">Nominal</label>
+        <input id="cc-payout-amount" name="amount" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field">
+        <label for="cc-payout-method">Metode</label>
+        <input id="cc-payout-method" name="method" type="text" placeholder="bank_transfer" />
+      </div>
+      <div class="form-field full">
+        <label for="cc-payout-notes">Catatan</label>
+        <textarea id="cc-payout-notes" name="notes" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/cross-commerce/payouts', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          affiliateId: raw.affiliateId,
+          amount: bfOptional(raw.amount),
+          method: bfOptional(raw.method),
+          notes: bfOptional(raw.notes),
+        },
+      }),
+    success: async () => {
+      showToast('Pembayaran dibuat', 'Pembayaran komisi menunggu proses.');
+      await loadCrossCommerce(true);
+    },
+  });
+}
+
+async function ccRunAction(action, id) {
+  try {
+    if (action.startsWith('order-')) {
+      const map = {
+        'order-confirm': 'confirm',
+        'order-process': 'process',
+        'order-complete': 'complete',
+        'order-cancel': 'cancel',
+      };
+      await api(`/cross-commerce/bundle-orders/${id}/${map[action]}`, {
+        method: 'POST',
+        body: {},
+      });
+      showToast('Pesanan diperbarui', 'Status pesanan bundel berubah.');
+    } else if (action.startsWith('enrollment-')) {
+      const map = {
+        'enrollment-approve': 'approve',
+        'enrollment-reject': 'reject',
+        'enrollment-deactivate': 'deactivate',
+      };
+      await api(`/cross-commerce/enrollments/${id}/${map[action]}`, {
+        method: 'POST',
+        body: {},
+      });
+      showToast('Pendaftaran diperbarui', 'Status pendaftaran afiliasi berubah.');
+    } else if (action.startsWith('conversion-')) {
+      const map = {
+        'conversion-approve': 'approve',
+        'conversion-reject': 'reject',
+        'conversion-pay': 'pay',
+      };
+      await api(`/cross-commerce/conversions/${id}/${map[action]}`, {
+        method: 'POST',
+        body: {},
+      });
+      showToast('Konversi diperbarui', 'Status konversi berubah.');
+    } else if (action.startsWith('payout-')) {
+      const map = {
+        'payout-process': 'process',
+        'payout-pay': 'pay',
+        'payout-reject': 'reject',
+      };
+      await api(`/cross-commerce/payouts/${id}/${map[action]}`, {
+        method: 'POST',
+        body: {},
+      });
+      showToast('Pembayaran diperbarui', 'Status pembayaran komisi berubah.');
+    }
+    await loadCrossCommerce(true);
+  } catch (error) {
+    showToast('Aksi gagal', error.message, 'error');
+  }
+}
+
 /* -------------------------------- Events ------------------------------ */
 
 function bindEvents() {
@@ -18764,6 +19627,27 @@ function bindEvents() {
     });
   }
 
+  $('#refresh-cc-all')?.addEventListener('click', () => loadCrossCommerce(true));
+  for (const [selector, open] of [
+    ['#create-cc-bundle-button', openCcBundleModal],
+    ['#create-cc-bundle-item-button', openCcBundleItemModal],
+    ['#create-cc-bundle-order-button', openCcBundleOrderModal],
+    ['#create-cc-program-button', openCcProgramModal],
+    ['#create-cc-affiliate-button', openCcAffiliateModal],
+    ['#create-cc-enrollment-button', openCcEnrollmentModal],
+    ['#create-cc-link-button', openCcLinkModal],
+    ['#create-cc-conversion-button', openCcConversionModal],
+    ['#create-cc-payout-button', openCcPayoutModal],
+  ]) {
+    $(selector)?.addEventListener('click', async () => {
+      try {
+        open(await bfCrossCommerceData());
+      } catch (error) {
+        showToast('Gagal memuat data pendukung', error.message, 'error');
+      }
+    });
+  }
+
   $('#audit-search').addEventListener(
     'input',
     debounce((event) => {
@@ -18910,6 +19794,11 @@ function bindEvents() {
       loadIntelligence(true);
       return;
     }
+    const retryCc = event.target.closest('[data-cc-retry]');
+    if (retryCc) {
+      loadCrossCommerce(true);
+      return;
+    }
 
     const intAction = event.target.closest('[data-int-action]');
     if (intAction) {
@@ -18959,6 +19848,11 @@ function bindEvents() {
     const inAction = event.target.closest('[data-in-action]');
     if (inAction) {
       void inRunAction(inAction.dataset.inAction, inAction.dataset.inId);
+      return;
+    }
+    const ccAction = event.target.closest('[data-cc-action]');
+    if (ccAction) {
+      void ccRunAction(ccAction.dataset.ccAction, ccAction.dataset.ccId);
       return;
     }
 

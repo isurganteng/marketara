@@ -202,6 +202,10 @@
             <svg class="icon"><use href="#i-grid"></use></svg>
             <span>Intelijen</span>
           </button>
+          <button class="nav-item" type="button" data-view="cross-commerce">
+            <svg class="icon"><use href="#i-merchants"></use></svg>
+            <span>Afiliasi</span>
+          </button>
           <button class="nav-item" type="button" data-view="marketing">
             <svg class="icon"><use href="#i-store"></use></svg>
             <span>Pemasaran</span>
@@ -2230,6 +2234,147 @@
                 </div>
               </div>
               <div class="table-host" id="in-predictions-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+          </section>
+
+          <section class="view" id="view-cross-commerce" hidden>
+            <div class="section-head">
+              <div>
+                <p class="panel-kicker">MKT-16 · Commerce lintas merchant &amp; afiliasi</p>
+                <h2>Afiliasi</h2>
+                <p class="section-text">Kelola bundel lintas merchant, pesanan bundel, program afiliasi, pendaftaran, tautan, konversi, dan pembayaran komisi.</p>
+              </div>
+              <div class="section-actions">
+                <button class="icon-button" id="refresh-cc-all" type="button" aria-label="Segarkan afiliasi" title="Segarkan">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card" data-tone="green">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-store"></use></svg></span><span class="stat-trend">Bundel</span></div>
+                <p class="stat-label">Bundel aktif</p>
+                <p class="stat-value" id="cc-stat-bundles">-</p>
+                <p class="stat-sub">Siap dipesan.</p>
+              </article>
+              <article class="stat-card" data-tone="blue">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-spark"></use></svg></span><span class="stat-trend">Program</span></div>
+                <p class="stat-label">Program aktif</p>
+                <p class="stat-value" id="cc-stat-programs">-</p>
+                <p class="stat-sub">Menerima afiliasi.</p>
+              </article>
+              <article class="stat-card" data-tone="gold">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-receipt"></use></svg></span><span class="stat-trend">Konversi</span></div>
+                <p class="stat-label">Konversi menunggu</p>
+                <p class="stat-value" id="cc-stat-conversions">-</p>
+                <p class="stat-sub">Perlu verifikasi.</p>
+              </article>
+              <article class="stat-card" data-tone="rose">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-wallet"></use></svg></span><span class="stat-trend">Komisi</span></div>
+                <p class="stat-label">Pembayaran diminta</p>
+                <p class="stat-value" id="cc-stat-payouts">-</p>
+                <p class="stat-sub">Menunggu proses.</p>
+              </article>
+            </div>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Bundel</p><h3>Bundel lintas merchant</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-bundle-count" hidden>0 bundel</span>
+                  <button class="button button-primary button-sm" id="create-cc-bundle-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Bundel</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-bundles-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Item</p><h3>Item bundel</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-bundle-item-count" hidden>0 item</span>
+                  <button class="button button-primary button-sm" id="create-cc-bundle-item-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Item bundel</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-bundle-items-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pesanan</p><h3>Pesanan bundel</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-bundle-order-count" hidden>0 pesanan</span>
+                  <button class="button button-primary button-sm" id="create-cc-bundle-order-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pesanan bundel</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-bundle-orders-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Program</p><h3>Program afiliasi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-program-count" hidden>0 program</span>
+                  <button class="button button-primary button-sm" id="create-cc-program-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Program</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-programs-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Afiliasi</p><h3>Afiliasi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-affiliate-count" hidden>0 afiliasi</span>
+                  <button class="button button-primary button-sm" id="create-cc-affiliate-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Afiliasi</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-affiliates-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pendaftaran</p><h3>Pendaftaran afiliasi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-enrollment-count" hidden>0 pendaftaran</span>
+                  <button class="button button-primary button-sm" id="create-cc-enrollment-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pendaftaran</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-enrollments-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Tautan</p><h3>Tautan afiliasi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-link-count" hidden>0 tautan</span>
+                  <button class="button button-primary button-sm" id="create-cc-link-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Tautan</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-links-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Konversi</p><h3>Konversi &amp; komisi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-conversion-count" hidden>0 konversi</span>
+                  <button class="button button-primary button-sm" id="create-cc-conversion-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Konversi</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-conversions-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pembayaran</p><h3>Pembayaran komisi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="cc-payout-count" hidden>0 pembayaran</span>
+                  <button class="button button-primary button-sm" id="create-cc-payout-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pembayaran</button>
+                </div>
+              </div>
+              <div class="table-host" id="cc-payouts-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
             </article>
           </section>
 

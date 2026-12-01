@@ -305,6 +305,21 @@ const PERMISSIONS: PermissionSeed[] = [
     name: 'Delete intelligence records and manage metric definitions',
     module: 'intelligence',
   },
+  {
+    code: 'cross_commerce:read',
+    name: 'View bundles, affiliate programs, links, conversions, and payouts',
+    module: 'cross_commerce',
+  },
+  {
+    code: 'cross_commerce:write',
+    name: 'Create bundles, affiliate programs, links, conversions, and payouts',
+    module: 'cross_commerce',
+  },
+  {
+    code: 'cross_commerce:manage',
+    name: 'Delete cross-merchant records and manage affiliate assets',
+    module: 'cross_commerce',
+  },
 ];
 
 const MEMBER_PERMISSIONS = [
@@ -340,6 +355,9 @@ const MEMBER_PERMISSIONS = [
   'intelligence:read',
   'intelligence:write',
   'intelligence:manage',
+  'cross_commerce:read',
+  'cross_commerce:write',
+  'cross_commerce:manage',
   'marketing:read',
   'marketing:write',
   'marketing:manage',
@@ -391,6 +409,7 @@ const ROLE_SEEDS: Array<{ code: string; name: string; description: string; permi
       'wholesale:read',
       'service:read',
       'intelligence:read',
+      'cross_commerce:read',
       'marketing:read',
       'crm:read',
       'business:read',

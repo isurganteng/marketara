@@ -18,3 +18,4 @@ export * from './logistics';
 export * from './wholesale';
 export * from './services';
 export * from './intelligence';
+export * from './cross-commerce';

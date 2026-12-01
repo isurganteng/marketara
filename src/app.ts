@@ -25,6 +25,7 @@ import { governanceRoutes } from './routes/governance';
 import { logisticsRoutesIndex } from './routes/logistics';
 import { wholesaleRoutesIndex } from './routes/wholesale';
 import { serviceRoutesIndex } from './routes/services';
+import { intelligenceRoutesIndex } from './routes/intelligence';
 import { marketRoutes } from './routes/markets';
 import { merchantRoutes } from './routes/merchants';
 import { organizationRoutes } from './routes/organizations';
@@ -97,6 +98,7 @@ app.route('/api/v1/governance', governanceRoutes);
 app.route('/api/v1/logistics', logisticsRoutesIndex);
 app.route('/api/v1/wholesale', wholesaleRoutesIndex);
 app.route('/api/v1/services', serviceRoutesIndex);
+app.route('/api/v1/intelligence', intelligenceRoutesIndex);
 app.route('/api/v1/reference', referenceRoutes);
 app.route('/api/v1/audit-logs', auditRoutes);
 

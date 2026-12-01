@@ -18,21 +18,22 @@ Fokus tahap ini adalah fondasi database dan API (Bagian 17 dokumen):
 11. **MKT-09** Logistics, Delivery & Driver Management
 12. **MKT-10** Supplier & Wholesale Management
 13. **MKT-11** Business Services Marketplace
-14. **SCM-01** Supplier & Procurement Management
-15. **SCM-02** Warehouse Fulfillment Management
-16. **MKT-12** Digital Marketing & Promotion Management
-17. **MKT-13** Customer Relationship Management (CRM)
-18. **2MD-01** Business Performance & Growth Management
-19. **2MD-02** Merchant Business Profile Management
-20. **2MD-03** Funding Proposal & Document Management
-21. **2MD-04** Funding Marketplace Management
-22. **2MD-05** Financing & Risk Management
-23. **SYS-03** API Gateway & Integration Management
-24. **SYS-04** Notification & Communication Management
-25. **SYS-05** Configuration & Feature Management
-26. **SYS-06** Data Governance & Security Management
-27. **SYS-07** Artificial Intelligence Management
-28. **SYS-08** Reporting & Data Warehouse Management
+14. **MKT-14/15** Market Management Dashboard & Data Intelligence
+15. **SCM-01** Supplier & Procurement Management
+16. **SCM-02** Warehouse Fulfillment Management
+17. **MKT-12** Digital Marketing & Promotion Management
+18. **MKT-13** Customer Relationship Management (CRM)
+19. **2MD-01** Business Performance & Growth Management
+20. **2MD-02** Merchant Business Profile Management
+21. **2MD-03** Funding Proposal & Document Management
+22. **2MD-04** Funding Marketplace Management
+23. **2MD-05** Financing & Risk Management
+24. **SYS-03** API Gateway & Integration Management
+25. **SYS-04** Notification & Communication Management
+26. **SYS-05** Configuration & Feature Management
+27. **SYS-06** Data Governance & Security Management
+28. **SYS-07** Artificial Intelligence Management
+29. **SYS-08** Reporting & Data Warehouse Management
 
 Stack: **Bun + Hono + Drizzle ORM + PostgreSQL + Zod**.
 
@@ -198,6 +199,7 @@ src/
     schema/logistics.ts     # 8 tabel logistik: penyedia, zona, pengemudi, kendaraan, resi, tracking, shift, insiden
     schema/wholesale.ts     # 9 tabel grosir: kontak, dokumen, produk supplier, price list, tier, pelanggan, pesanan
     schema/services.ts      # 8 tabel jasa: kategori, penyedia, listing, paket, permintaan, penawaran, kontrak, ulasan
+    schema/intelligence.ts  # 8 tabel intelijen: metrik, snapshot, dashboard, widget, insight, laporan, benchmark, prediksi
     migrate.ts              # Migration runner
     seed.ts                 # Seed role/permission/reference
   lib/
@@ -307,6 +309,10 @@ src/
       index.ts              # Mount sub-route + requireAuth
       catalog.ts            # Kategori, penyedia, listing, paket
       requests.ts           # Permintaan, penawaran, kontrak, ulasan
+    intelligence/           # Dashboard pasar & intelijen (MKT-14/15)
+      index.ts              # Mount sub-route + requireAuth
+      analytics.ts          # Metrik, snapshot, benchmark, prediksi
+      dashboards.ts         # Dashboard, widget, insight, laporan
     reference.ts            # Master reference data
     audit.ts                # Audit log viewer
   services/auth.ts          # Session & profile service
@@ -330,6 +336,7 @@ docs/governance-database.md # Detail desain database tata kelola & keamanan (SYS
 docs/logistics-database.md  # Detail desain database logistik & pengiriman (MKT-09)
 docs/wholesale-database.md  # Detail desain database supplier & grosir (MKT-10)
 docs/services-database.md   # Detail desain database marketplace jasa (MKT-11)
+docs/intelligence-database.md # Detail desain dashboard pasar & intelijen (MKT-14/15)
 ```
 
 ---
@@ -1082,6 +1089,35 @@ Tidak memerlukan login. Hanya menampilkan storefront `published` milik merchant
 | GET/POST | `/reviews` | `service:read` / `service:write` | Daftar / tambah ulasan |
 | GET/PATCH | `/reviews/:id` | `service:read` / `service:write` | Detail / ubah ulasan |
 
+### Intelijen - `/api/v1/intelligence` (MKT-14/15)
+
+| Method | Path | Permission | Fungsi |
+| --- | --- | --- | --- |
+| GET | `/metrics` | `intelligence:read` | Daftar definisi metrik |
+| POST/PATCH/DELETE | `/metrics`, `/metrics/:id` | `intelligence:manage` | Kelola definisi metrik |
+| GET | `/metric-options` | `intelligence:read` | Opsi metrik aktif |
+| GET/POST | `/snapshots` | `intelligence:read` / `intelligence:write` | Daftar / catat snapshot metrik |
+| PATCH/DELETE | `/snapshots/:id` | `intelligence:write` / `intelligence:manage` | Ubah / hapus snapshot |
+| GET/POST | `/dashboards` | `intelligence:read` / `intelligence:write` | Daftar / buat dashboard |
+| GET/PATCH/DELETE | `/dashboards/:id` | `intelligence:read` / `intelligence:write` / `intelligence:manage` | Detail (dengan widget) / ubah / hapus |
+| GET/POST | `/widgets` | `intelligence:read` / `intelligence:write` | Daftar / tambah widget |
+| PATCH/DELETE | `/widgets/:id` | `intelligence:write` / `intelligence:manage` | Ubah / hapus widget |
+| GET/POST | `/insights` | `intelligence:read` / `intelligence:write` | Daftar / tambah insight |
+| GET/PATCH | `/insights/:id` | `intelligence:read` / `intelligence:write` | Detail / ubah insight |
+| POST | `/insights/:id/review` | `intelligence:write` | Tandai insight ditinjau |
+| POST | `/insights/:id/action` | `intelligence:write` | Tandai insight ditindaklanjuti |
+| POST | `/insights/:id/dismiss` | `intelligence:write` | Abaikan insight |
+| GET/POST | `/reports` | `intelligence:read` / `intelligence:write` | Daftar / buat laporan |
+| GET/PATCH | `/reports/:id` | `intelligence:read` / `intelligence:write` | Detail / ubah laporan |
+| POST | `/reports/:id/generate` | `intelligence:write` | Buat ringkasan laporan |
+| POST | `/reports/:id/archive` | `intelligence:write` | Arsipkan laporan |
+| GET/POST | `/benchmarks` | `intelligence:read` / `intelligence:write` | Daftar / tambah benchmark |
+| PATCH/DELETE | `/benchmarks/:id` | `intelligence:write` / `intelligence:manage` | Ubah / hapus benchmark |
+| GET/POST | `/predictions` | `intelligence:read` / `intelligence:write` | Daftar / tambah prediksi |
+| PATCH | `/predictions/:id` | `intelligence:write` | Ubah prediksi |
+| POST | `/predictions/:id/publish` | `intelligence:write` | Terbitkan prediksi |
+| POST | `/predictions/:id/archive` | `intelligence:write` | Arsipkan prediksi |
+
 ### Reference & Audit
 
 | Method | Path | Permission |
@@ -1099,8 +1135,8 @@ Tidak memerlukan login. Hanya menampilkan storefront `published` milik merchant
 | Role | Ringkasan akses |
 | --- | --- |
 | `platform_admin` | Wildcard `*` (semua akses) |
-| `market_admin` | Kelola pasar/okupansi, verifikasi merchant, master katalog, kanal commerce, lihat pembayaran, lihat POS, lihat inventori, lihat rantai pasok, lihat logistik, lihat grosir, lihat layanan, lihat pemasaran & CRM, lihat bisnis & pendanaan, lihat integrasi/notifikasi/konfigurasi/AI/analitik, lihat tata kelola, lihat audit |
-| `member` | Buat organisasi, kelola merchant/toko/produk/storefront miliknya, belanja, kelola pembayaran/refund merchant, kelola POS, inventori, rantai pasok, logistik, grosir, layanan, pemasaran & CRM, bisnis, serta pendanaan merchant |
+| `market_admin` | Kelola pasar/okupansi, verifikasi merchant, master katalog, kanal commerce, lihat pembayaran, lihat POS, lihat inventori, lihat rantai pasok, lihat logistik, lihat grosir, lihat layanan, lihat intelijen, lihat pemasaran & CRM, lihat bisnis & pendanaan, lihat integrasi/notifikasi/konfigurasi/AI/analitik, lihat tata kelola, lihat audit |
+| `member` | Buat organisasi, kelola merchant/toko/produk/storefront miliknya, belanja, kelola pembayaran/refund merchant, kelola POS, inventori, rantai pasok, logistik, grosir, layanan, intelijen, pemasaran & CRM, bisnis, serta pendanaan merchant |
 
 Permission yang tersedia: `user:read`, `user:write`, `role:manage`,
 `organization:read`, `organization:write`, `organization:member:manage`,
@@ -1121,7 +1157,8 @@ Permission yang tersedia: `user:read`, `user:write`, `role:manage`,
 `governance:manage`, `logistics:read`, `logistics:write`,
 `logistics:manage`, `wholesale:read`, `wholesale:write`,
 `wholesale:manage`, `service:read`, `service:write`,
-`service:manage`, `audit:read`.
+`service:manage`, `intelligence:read`, `intelligence:write`,
+`intelligence:manage`, `audit:read`.
 
 ### Model otorisasi
 
@@ -1219,6 +1256,8 @@ Satu database PostgreSQL dengan schema logis:
   item pesanan (9 tabel).
 - `services` — kategori jasa, penyedia jasa, listing, paket layanan, permintaan,
   penawaran, kontrak, dan ulasan (8 tabel).
+- `intelligence` — definisi metrik, snapshot metrik, dashboard, widget, insight,
+  laporan pasar, benchmark, dan prediksi metrik (8 tabel).
 
 Detail tabel, relasi, enum, dan keputusan desain ada di
 [`docs/core-database.md`](docs/core-database.md),
@@ -1234,8 +1273,9 @@ Detail tabel, relasi, enum, dan keputusan desain ada di
 [`docs/platform-analytics-database.md`](docs/platform-analytics-database.md),
 [`docs/governance-database.md`](docs/governance-database.md),
 [`docs/logistics-database.md`](docs/logistics-database.md),
-[`docs/wholesale-database.md`](docs/wholesale-database.md), dan
-[`docs/services-database.md`](docs/services-database.md).
+[`docs/wholesale-database.md`](docs/wholesale-database.md),
+[`docs/services-database.md`](docs/services-database.md), dan
+[`docs/intelligence-database.md`](docs/intelligence-database.md).
 
 Migration SQL: `drizzle/0000_*.sql` (core), `drizzle/0001_*.sql` (catalog),
 `drizzle/0002_*.sql` (commerce), `drizzle/0003_*.sql` (order),
@@ -1246,7 +1286,8 @@ pendanaan), `drizzle/0010_*.sql` (platform & analitik),
 `drizzle/0011_*.sql` (tata kelola & keamanan), dan
 `drizzle/0012_*.sql` (logistik & pengiriman), dan
 `drizzle/0013_*.sql` (supplier & grosir), dan
-`drizzle/0014_*.sql` (marketplace jasa).
+`drizzle/0014_*.sql` (marketplace jasa), dan
+`drizzle/0015_*.sql` (dashboard pasar & intelijen).
 
 ---
 
@@ -1280,7 +1321,8 @@ pendanaan), `drizzle/0010_*.sql` (platform & analitik),
   penyedia/zona/pengemudi/kendaraan/pengiriman/pelacakan/shift/insiden
   logistik, serta kontak/dokumen/produk supplier/price list/tier/pelanggan/
   pesanan grosir, dan kategori/penyedia/listing/paket/permintaan/penawaran/
-  kontrak/ulasan layanan).
+  kontrak/ulasan layanan, serta metrik/snapshot/dashboard/widget/insight/
+  laporan/benchmark/prediksi intelijen).
 - Belum termasuk: email verification, MFA, refresh token, rate limiting.
   Semua ini masuk roadmap SYS-01 dan pengembangan SYS-06 lanjutan.
 
@@ -1294,6 +1336,7 @@ Offline Transaction Management**, **MKT-08 Inventory & Warehouse
 Management**, **MKT-09 Logistics, Delivery & Driver Management**,
 **MKT-10 Supplier & Wholesale Management**,
 **MKT-11 Business Services Marketplace**,
+**MKT-14/15 Market Management Dashboard & Data Intelligence**,
 **SCM-01/SCM-02 Supply Chain & Fulfillment**,
 **MKT-12/MKT-13 Digital Marketing & CRM**, **2MD-01 sampai 2MD-05
 Business, Funding & Financing**, dan **SYS-03/04/05/06/07/08 Platform,
@@ -1312,7 +1355,10 @@ pengemudi, dan insiden pengiriman. MKT-10 mencakup kontak dan dokumen
 supplier, katalog produk supplier, price list bertingkat, tier dan pelanggan
 grosir, pesanan grosir beserta item dan alur statusnya. MKT-11 mencakup
 kategori jasa, penyedia, listing, paket layanan, permintaan, penawaran,
-kontrak otomatis saat penawaran diterima, dan ulasan penyedia. SCM-01 mencakup supplier, permintaan pembelian, penawaran vendor,
+kontrak otomatis saat penawaran diterima, dan ulasan penyedia. MKT-14/15
+mencakup definisi metrik, snapshot historis, dashboard dan widget, insight
+pasar, laporan berkala, benchmark kohort, serta prediksi metrik dengan rentang
+keyakinan. SCM-01 mencakup supplier, permintaan pembelian, penawaran vendor,
 purchase order, approval, penerimaan barang, dan grup pembelian kolektif.
 SCM-02 mencakup warehouse receipt, put-away, alokasi, picking, packing,
 pengiriman, retur gudang, dan riwayat status fulfillment. MKT-12 mencakup
@@ -1340,15 +1386,14 @@ SYS-06 mencakup klasifikasi data, consent, kebijakan akses, log akses, retensi,
 insiden keamanan, dan permintaan privasi. Dashboard admin memiliki menu
 **Commerce**, **Pesanan**, **Pembayaran**,
 **POS**, **Inventori**, **Rantai Pasok**, **Logistik**, **Grosir**,
-**Layanan**, **Pemasaran**, **CRM**,
+**Layanan**, **Intelijen**, **Pemasaran**, **CRM**,
 **Bisnis**, **Pendanaan**, **Integrasi**, **Notifikasi**, **Konfigurasi**, **AI**,
 **Analitik**, **Tata Kelola**, dan **Audit Log**. Urutan berikutnya:
 
-1. **MKT-14/15** Market Management Dashboard & Data Intelligence.
-2. **MKT-16** Cross-Merchant Commerce & Affiliate Ecosystem.
-3. **SYS-09/10** Community & Business Engagement serta Government Integration.
+1. **MKT-16** Cross-Merchant Commerce & Affiliate Ecosystem.
+2. **SYS-09/10** Community & Business Engagement serta Government Integration.
 
 Schema PostgreSQL sudah disiapkan untuk ditambah per domain (`catalog`,
 `commerce`, `payment`, `inventory`, `supply_chain`, `marketing`, `business`,
 `funding`, `analytics`, `platform`, `governance`, `logistics`, `wholesale`,
-`services`, `community`, `government`).
+`services`, `intelligence`, `community`, `government`).

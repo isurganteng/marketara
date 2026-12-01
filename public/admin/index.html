@@ -198,6 +198,10 @@
             <svg class="icon"><use href="#i-spark"></use></svg>
             <span>Layanan</span>
           </button>
+          <button class="nav-item" type="button" data-view="intelligence">
+            <svg class="icon"><use href="#i-grid"></use></svg>
+            <span>Intelijen</span>
+          </button>
           <button class="nav-item" type="button" data-view="marketing">
             <svg class="icon"><use href="#i-store"></use></svg>
             <span>Pemasaran</span>
@@ -2096,6 +2100,136 @@
                 </div>
               </div>
               <div class="table-host" id="sv-reviews-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+          </section>
+
+          <section class="view" id="view-intelligence" hidden>
+            <div class="section-head">
+              <div>
+                <p class="panel-kicker">MKT-14/15 · Dashboard pasar &amp; intelijen data</p>
+                <h2>Intelijen</h2>
+                <p class="section-text">Kelola dashboard, widget, metrik, snapshot, insight, laporan, benchmark, dan prediksi pasar.</p>
+              </div>
+              <div class="section-actions">
+                <button class="icon-button" id="refresh-in-all" type="button" aria-label="Segarkan intelijen" title="Segarkan">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card" data-tone="green">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-grid"></use></svg></span><span class="stat-trend">Dashboard</span></div>
+                <p class="stat-label">Dashboard</p>
+                <p class="stat-value" id="in-stat-dashboards">-</p>
+                <p class="stat-sub">Aktif.</p>
+              </article>
+              <article class="stat-card" data-tone="blue">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-product"></use></svg></span><span class="stat-trend">Metrik</span></div>
+                <p class="stat-label">Metrik terdefinisi</p>
+                <p class="stat-value" id="in-stat-metrics">-</p>
+                <p class="stat-sub">Aktif.</p>
+              </article>
+              <article class="stat-card" data-tone="gold">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-spark"></use></svg></span><span class="stat-trend">Insight</span></div>
+                <p class="stat-label">Insight baru</p>
+                <p class="stat-value" id="in-stat-insights">-</p>
+                <p class="stat-sub">Belum ditinjau.</p>
+              </article>
+              <article class="stat-card" data-tone="rose">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-receipt"></use></svg></span><span class="stat-trend">Laporan</span></div>
+                <p class="stat-label">Laporan siap</p>
+                <p class="stat-value" id="in-stat-reports">-</p>
+                <p class="stat-sub">Sudah dibuat.</p>
+              </article>
+            </div>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Dashboard</p><h3>Dashboard pasar</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-dashboard-count" hidden>0 dashboard</span>
+                  <button class="button button-primary button-sm" id="create-in-dashboard-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Dashboard</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-dashboards-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Widget</p><h3>Widget dashboard</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-widget-count" hidden>0 widget</span>
+                  <button class="button button-primary button-sm" id="create-in-widget-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Widget</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-widgets-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Metrik</p><h3>Definisi metrik</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-metric-count" hidden>0 metrik</span>
+                  <button class="button button-primary button-sm" id="create-in-metric-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Metrik</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-metrics-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Snapshot</p><h3>Snapshot metrik</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-snapshot-count" hidden>0 snapshot</span>
+                  <button class="button button-primary button-sm" id="create-in-snapshot-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Snapshot</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-snapshots-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Insight</p><h3>Insight pasar</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-insight-count" hidden>0 insight</span>
+                  <button class="button button-primary button-sm" id="create-in-insight-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Insight</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-insights-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Laporan</p><h3>Laporan pasar</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-report-count" hidden>0 laporan</span>
+                  <button class="button button-primary button-sm" id="create-in-report-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Laporan</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-reports-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Benchmark</p><h3>Benchmark pasar</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-benchmark-count" hidden>0 benchmark</span>
+                  <button class="button button-primary button-sm" id="create-in-benchmark-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Benchmark</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-benchmarks-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Prediksi</p><h3>Prediksi metrik</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="in-prediction-count" hidden>0 prediksi</span>
+                  <button class="button button-primary button-sm" id="create-in-prediction-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Prediksi</button>
+                </div>
+              </div>
+              <div class="table-host" id="in-predictions-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
             </article>
           </section>
 

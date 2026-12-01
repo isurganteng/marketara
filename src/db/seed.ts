@@ -290,6 +290,21 @@ const PERMISSIONS: PermissionSeed[] = [
     name: 'Delete service records and manage marketplace categories',
     module: 'service',
   },
+  {
+    code: 'intelligence:read',
+    name: 'View market dashboards, metrics, insights, reports, and predictions',
+    module: 'intelligence',
+  },
+  {
+    code: 'intelligence:write',
+    name: 'Create dashboards, snapshots, insights, reports, and predictions',
+    module: 'intelligence',
+  },
+  {
+    code: 'intelligence:manage',
+    name: 'Delete intelligence records and manage metric definitions',
+    module: 'intelligence',
+  },
 ];
 
 const MEMBER_PERMISSIONS = [
@@ -322,6 +337,9 @@ const MEMBER_PERMISSIONS = [
   'service:read',
   'service:write',
   'service:manage',
+  'intelligence:read',
+  'intelligence:write',
+  'intelligence:manage',
   'marketing:read',
   'marketing:write',
   'marketing:manage',
@@ -372,6 +390,7 @@ const ROLE_SEEDS: Array<{ code: string; name: string; description: string; permi
       'logistics:read',
       'wholesale:read',
       'service:read',
+      'intelligence:read',
       'marketing:read',
       'crm:read',
       'business:read',

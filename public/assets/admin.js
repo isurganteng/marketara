@@ -16,6 +16,7 @@ const VIEW_TITLES = {
   logistics: 'Logistik',
   wholesale: 'Grosir',
   services: 'Layanan',
+  intelligence: 'Intelijen',
   marketing: 'Pemasaran',
   crm: 'CRM',
   business: 'Bisnis',
@@ -314,6 +315,7 @@ const state = {
   logistics: null,
   wholesale: null,
   services: null,
+  intelligence: null,
   audit: null,
   pendingCount: 0,
   canWriteCommerce: false,
@@ -352,6 +354,8 @@ const state = {
   canManageWholesale: false,
   canWriteServices: false,
   canManageServices: false,
+  canWriteIntelligence: false,
+  canManageIntelligence: false,
   sequences: {
     overview: 0,
     markets: 0,
@@ -376,6 +380,7 @@ const state = {
     logistics: 0,
     wholesale: 0,
     services: 0,
+    intelligence: 0,
     audit: 0,
   },
   filters: {
@@ -711,6 +716,8 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('wholesale:read');
   const canServices =
     permissions.includes('*') || permissions.includes('service:read');
+  const canIntelligence =
+    permissions.includes('*') || permissions.includes('intelligence:read');
   state.canWriteCommerce = permissions.includes('*') || permissions.includes('commerce:write');
   state.canManageCommerce = permissions.includes('*') || permissions.includes('commerce:manage');
   state.canWritePayments = permissions.includes('*') || permissions.includes('payment:write');
@@ -763,6 +770,10 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('service:write');
   state.canManageServices =
     permissions.includes('*') || permissions.includes('service:manage');
+  state.canWriteIntelligence =
+    permissions.includes('*') || permissions.includes('intelligence:write');
+  state.canManageIntelligence =
+    permissions.includes('*') || permissions.includes('intelligence:manage');
   const commerceNav = $('[data-view="commerce"]');
   if (commerceNav) commerceNav.hidden = !canCommerce;
   const ordersNav = $('[data-view="orders"]');
@@ -801,6 +812,8 @@ function applyProfile(profile) {
   if (wholesaleNav) wholesaleNav.hidden = !canWholesale;
   const servicesNav = $('[data-view="services"]');
   if (servicesNav) servicesNav.hidden = !canServices;
+  const intelligenceNav = $('[data-view="intelligence"]');
+  if (intelligenceNav) intelligenceNav.hidden = !canIntelligence;
   for (const selector of [
     '#create-mkt-campaign-button',
     '#create-mkt-promotion-button',
@@ -941,6 +954,19 @@ function applyProfile(profile) {
   ]) {
     const button = $(selector);
     if (button) button.hidden = !state.canWriteServices;
+  }
+  for (const selector of [
+    '#create-in-dashboard-button',
+    '#create-in-widget-button',
+    '#create-in-metric-button',
+    '#create-in-snapshot-button',
+    '#create-in-insight-button',
+    '#create-in-report-button',
+    '#create-in-benchmark-button',
+    '#create-in-prediction-button',
+  ]) {
+    const button = $(selector);
+    if (button) button.hidden = !state.canWriteIntelligence;
   }
   for (const selector of [
     '#create-sc-supplier-button',
@@ -1137,6 +1163,7 @@ function loadView(view) {
   if (view === 'logistics') return loadLogistics(true);
   if (view === 'wholesale') return loadWholesale(true);
   if (view === 'services') return loadServices(true);
+  if (view === 'intelligence') return loadIntelligence(true);
   if (view === 'audit') return loadAudit();
   return undefined;
 }
@@ -11053,6 +11080,27 @@ const BF_STATUS_LABELS = {
   disputed: 'Sengketa',
   terminated: 'Dihentikan',
   hidden: 'Disembunyikan',
+  occupancy: 'Okupansi',
+  traffic: 'Kunjungan',
+  tenant: 'Penyewa',
+  sum: 'Jumlah',
+  avg: 'Rata-rata',
+  min: 'Minimum',
+  max: 'Maksimum',
+  count: 'Hitungan',
+  ratio: 'Rasio',
+  line_chart: 'Grafik garis',
+  bar_chart: 'Grafik batang',
+  pie_chart: 'Grafik lingkaran',
+  map: 'Peta',
+  list: 'Daftar',
+  info: 'Info',
+  new: 'Baru',
+  reviewed: 'Ditinjau',
+  actioned: 'Ditindaklanjuti',
+  dismissed: 'Diabaikan',
+  generating: 'Membuat',
+  ready: 'Siap',
 };
 
 function bfStatus(value) {
@@ -11218,6 +11266,11 @@ async function bfWholesaleData() {
 async function bfServicesData() {
   if (!state.services) await loadServices(true);
   return state.services;
+}
+
+async function bfIntelligenceData() {
+  if (!state.intelligence) await loadIntelligence(true);
+  return state.intelligence;
 }
 
 /* ------------------------------- Bisnis ------------------------------- */
@@ -17429,6 +17482,759 @@ async function svRunAction(action, id) {
   }
 }
 
+/* ------------------------------ Intelijen ------------------------------ */
+
+const IN_TABLES = [
+  '#in-dashboards-table',
+  '#in-widgets-table',
+  '#in-metrics-table',
+  '#in-snapshots-table',
+  '#in-insights-table',
+  '#in-reports-table',
+  '#in-benchmarks-table',
+  '#in-predictions-table',
+];
+
+function inOwner(row) {
+  return row.marketName ?? row.merchantName ?? 'Global';
+}
+
+async function loadIntelligence(force = false) {
+  const sequence = ++state.sequences.intelligence;
+  if (!force && state.intelligence) {
+    renderIntelligence();
+    return;
+  }
+  for (const selector of IN_TABLES) {
+    const host = $(selector);
+    if (host) host.innerHTML = tableLoading(2);
+  }
+  try {
+    const results = await Promise.all([
+      api('/intelligence/dashboards?limit=100'),
+      api('/intelligence/widgets?limit=100'),
+      api('/intelligence/metrics?limit=100'),
+      api('/intelligence/snapshots?limit=100'),
+      api('/intelligence/insights?limit=100'),
+      api('/intelligence/reports?limit=100'),
+      api('/intelligence/benchmarks?limit=100'),
+      api('/intelligence/predictions?limit=100'),
+      api('/merchants?limit=100'),
+      api('/markets?limit=100'),
+    ]);
+    if (sequence !== state.sequences.intelligence) return;
+    state.intelligence = {
+      dashboards: results[0].data ?? [],
+      widgets: results[1].data ?? [],
+      metrics: results[2].data ?? [],
+      snapshots: results[3].data ?? [],
+      insights: results[4].data ?? [],
+      reports: results[5].data ?? [],
+      benchmarks: results[6].data ?? [],
+      predictions: results[7].data ?? [],
+      merchants: results[8].data ?? [],
+      markets: results[9].data ?? [],
+    };
+    renderIntelligence();
+  } catch (error) {
+    if (sequence !== state.sequences.intelligence) return;
+    for (const selector of IN_TABLES) {
+      const host = $(selector);
+      if (host) host.innerHTML = errorState(error.message, 'data-in-retry');
+    }
+    showToast('Gagal memuat intelijen', error.message, 'error');
+  }
+}
+
+function renderIntelligence() {
+  const data = state.intelligence;
+  if (!data) return;
+  const activeDashboards = data.dashboards.filter((row) => row.status === 'active').length;
+  const activeMetrics = data.metrics.filter((row) => row.isActive).length;
+  const newInsights = data.insights.filter((row) => row.status === 'new').length;
+  const readyReports = data.reports.filter((row) => row.status === 'ready').length;
+
+  scSetText('#in-stat-dashboards', formatNumber(activeDashboards));
+  scSetText('#in-stat-metrics', formatNumber(activeMetrics));
+  scSetText('#in-stat-insights', formatNumber(newInsights));
+  scSetText('#in-stat-reports', formatNumber(readyReports));
+  scSetBadge('#in-dashboard-count', data.dashboards.length, 'dashboard');
+  scSetBadge('#in-widget-count', data.widgets.length, 'widget');
+  scSetBadge('#in-metric-count', data.metrics.length, 'metrik');
+  scSetBadge('#in-snapshot-count', data.snapshots.length, 'snapshot');
+  scSetBadge('#in-insight-count', data.insights.length, 'insight');
+  scSetBadge('#in-report-count', data.reports.length, 'laporan');
+  scSetBadge('#in-benchmark-count', data.benchmarks.length, 'benchmark');
+  scSetBadge('#in-prediction-count', data.predictions.length, 'prediksi');
+
+  scRenderTable(
+    '#in-dashboards-table',
+    ['Dashboard', 'Kepemilikan', 'Status', 'Dibuat'],
+    data.dashboards,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(inOwner(row))}</td>
+        <td>${bfStatus(row.status)}</td>
+        <td class="cell-muted">${escapeHtml(formatDateTime(row.createdAt))}</td>
+      </tr>
+    `,
+    'Belum ada dashboard',
+    'Dashboard mengelompokkan widget pemantauan pasar.',
+  );
+
+  scRenderTable(
+    '#in-widgets-table',
+    ['Widget', 'Dashboard', 'Tipe', 'Metrik', 'Lebar', 'Status'],
+    data.widgets,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.dashboardName ?? '—')}</td>
+        <td>${bfStatus(row.type)}</td>
+        <td>${escapeHtml(row.metricName ?? '—')}</td>
+        <td>${formatNumber(row.width)}</td>
+        <td>${bfStatus(row.isActive ? 'active' : 'inactive')}</td>
+      </tr>
+    `,
+    'Belum ada widget',
+    'Widget menampilkan metrik pada dashboard.',
+  );
+
+  scRenderTable(
+    '#in-metrics-table',
+    ['Metrik', 'Kategori', 'Satuan', 'Agregasi', 'Status'],
+    data.metrics,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.key)}</span></td>
+        <td>${bfStatus(row.category)}</td>
+        <td>${escapeHtml(row.unit ?? '—')}</td>
+        <td>${bfStatus(row.aggregation)}</td>
+        <td>${bfStatus(row.isActive ? 'active' : 'inactive')}</td>
+      </tr>
+    `,
+    'Belum ada metrik',
+    'Definisikan metrik sebelum mencatat snapshot.',
+  );
+
+  scRenderTable(
+    '#in-snapshots-table',
+    ['Metrik', 'Kepemilikan', 'Periode', 'Nilai', 'Sumber'],
+    data.snapshots,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.metricName ?? '—')}</span><span class="cell-sub cell-code">${escapeHtml(row.metricKey ?? '')}</span></td>
+        <td>${escapeHtml(inOwner(row))}</td>
+        <td class="cell-muted">${escapeHtml(row.periodDate ? formatDate(row.periodDate) : '—')}</td>
+        <td>${escapeHtml(String(row.value))}${row.unit ? ` ${escapeHtml(row.unit)}` : ''}</td>
+        <td class="cell-muted">${escapeHtml(row.source ?? '—')}</td>
+      </tr>
+    `,
+    'Belum ada snapshot',
+    'Snapshot menyimpan nilai metrik per periode.',
+  );
+
+  scRenderTable(
+    '#in-insights-table',
+    ['Insight', 'Kepemilikan', 'Keparahan', 'Status', 'Aksi'],
+    data.insights,
+    (row) => {
+      const actions = [];
+      if (state.canWriteIntelligence) {
+        if (row.status === 'new') {
+          actions.push(
+            scButton('Tinjau', `data-in-action="insight-review" data-in-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status !== 'actioned' && row.status !== 'dismissed') {
+          actions.push(
+            scButton('Tindak', `data-in-action="insight-action" data-in-id="${escapeHtml(row.id)}"`),
+            scButton('Abaikan', `data-in-action="insight-dismiss" data-in-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-muted">${escapeHtml(row.type)}</span></td>
+          <td>${escapeHtml(inOwner(row))}</td>
+          <td>${bfStatus(row.severity)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada insight',
+    'Insight dihasilkan dari analisis metrik pasar.',
+  );
+
+  scRenderTable(
+    '#in-reports-table',
+    ['Laporan', 'Kepemilikan', 'Tipe', 'Periode', 'Status', 'Aksi'],
+    data.reports,
+    (row) => {
+      const actions = [];
+      if (state.canWriteIntelligence) {
+        if (row.status !== 'archived') {
+          actions.push(
+            scButton('Buat', `data-in-action="report-generate" data-in-id="${escapeHtml(row.id)}"`),
+            scButton('Arsip', `data-in-action="report-archive" data-in-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-code">${escapeHtml(row.reportNumber)}</span></td>
+          <td>${escapeHtml(inOwner(row))}</td>
+          <td>${bfStatus(row.reportType)}</td>
+          <td class="cell-muted">${escapeHtml(row.periodStart ? formatDate(row.periodStart) : '—')} – ${escapeHtml(row.periodEnd ? formatDate(row.periodEnd) : '—')}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada laporan',
+    'Laporan pasar merangkum periode tertentu.',
+  );
+
+  scRenderTable(
+    '#in-benchmarks-table',
+    ['Metrik', 'Kepemilikan', 'Periode', 'Nilai', 'Persentil', 'Kohort'],
+    data.benchmarks,
+    (row) => `
+      <tr>
+        <td>${escapeHtml(row.metricName ?? '—')}</td>
+        <td>${escapeHtml(inOwner(row))}</td>
+        <td class="cell-muted">${escapeHtml(row.periodDate ? formatDate(row.periodDate) : '—')}</td>
+        <td>${escapeHtml(String(row.value))}</td>
+        <td>${row.percentile ? `${escapeHtml(String(row.percentile))}%` : '—'}</td>
+        <td>${escapeHtml(row.cohort ?? '—')}</td>
+      </tr>
+    `,
+    'Belum ada benchmark',
+    'Benchmark membandingkan pasar dengan kohort sejenis.',
+  );
+
+  scRenderTable(
+    '#in-predictions-table',
+    ['Metrik', 'Kepemilikan', 'Horizon', 'Prediksi', 'Rentang', 'Status', 'Aksi'],
+    data.predictions,
+    (row) => {
+      const actions = [];
+      if (state.canWriteIntelligence) {
+        if (row.status === 'draft') {
+          actions.push(
+            scButton('Terbitkan', `data-in-action="prediction-publish" data-in-id="${escapeHtml(row.id)}"`),
+          );
+        }
+        if (row.status !== 'archived') {
+          actions.push(
+            scButton('Arsip', `data-in-action="prediction-archive" data-in-id="${escapeHtml(row.id)}"`),
+          );
+        }
+      }
+      return `
+        <tr>
+          <td>${escapeHtml(row.metricName ?? '—')}</td>
+          <td>${escapeHtml(inOwner(row))}</td>
+          <td class="cell-muted">${escapeHtml(row.horizonDate ? formatDate(row.horizonDate) : '—')}</td>
+          <td>${escapeHtml(String(row.predictedValue))}</td>
+          <td class="cell-muted">${escapeHtml(String(row.lowerBound ?? '—'))} – ${escapeHtml(String(row.upperBound ?? '—'))}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada prediksi',
+    'Prediksi memperkirakan nilai metrik pada periode mendatang.',
+  );
+}
+
+function openInDashboardModal(data) {
+  bfFormModal({
+    title: 'Tambah dashboard',
+    kicker: 'MKT-14 · Dashboard',
+    subtitle: 'Dashboard dapat dimiliki merchant, pasar, atau bersifat global.',
+    formId: 'in-dashboard-form',
+    submitLabel: 'Simpan dashboard',
+    fields: `
+      <div class="form-field">
+        <label for="in-dashboard-merchant">Merchant</label>
+        <select id="in-dashboard-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-dashboard-market">Pasar</label>
+        <select id="in-dashboard-market" name="marketId">${bfNamedOptions(data.markets, 'name', '', 'Tanpa pasar')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="in-dashboard-name">Nama <span>*</span></label>
+        <input id="in-dashboard-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field full">
+        <label for="in-dashboard-description">Deskripsi</label>
+        <textarea id="in-dashboard-description" name="description" rows="2"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="in-dashboard-status">Status</label>
+        <select id="in-dashboard-status" name="status">${bfStatusOptions(['active', 'inactive'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/dashboards', {
+        method: 'POST',
+        body: {
+          merchantId: bfOptional(raw.merchantId),
+          marketId: bfOptional(raw.marketId),
+          name: raw.name,
+          description: bfOptional(raw.description),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Dashboard dibuat', 'Dashboard siap diisi widget.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+function openInWidgetModal(data) {
+  bfFormModal({
+    title: 'Tambah widget',
+    kicker: 'MKT-14 · Widget',
+    subtitle: 'Widget menampilkan metrik atau visualisasi pada dashboard.',
+    formId: 'in-widget-form',
+    submitLabel: 'Simpan widget',
+    fields: `
+      <div class="form-field full">
+        <label for="in-widget-dashboard">Dashboard <span>*</span></label>
+        <select id="in-widget-dashboard" name="dashboardId" required>${bfNamedOptions(data.dashboards, 'name', '', 'Pilih dashboard')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="in-widget-title">Judul <span>*</span></label>
+        <input id="in-widget-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="in-widget-type">Tipe</label>
+        <select id="in-widget-type" name="type">${bfStatusOptions(['metric', 'line_chart', 'bar_chart', 'pie_chart', 'table', 'map', 'list'], 'metric')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-widget-metric">Metrik</label>
+        <select id="in-widget-metric" name="metricId">${bfNamedOptions(data.metrics, 'name', '', 'Tanpa metrik')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-widget-width">Lebar (1–12)</label>
+        <input id="in-widget-width" name="width" type="number" min="1" max="12" value="4" />
+      </div>
+      <div class="form-field">
+        <label for="in-widget-sort">Urutan</label>
+        <input id="in-widget-sort" name="sortOrder" type="number" min="0" value="0" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/widgets', {
+        method: 'POST',
+        body: {
+          dashboardId: raw.dashboardId,
+          title: raw.title,
+          type: raw.type,
+          metricId: bfOptional(raw.metricId),
+          width: bfNumber(raw.width) ?? 4,
+          sortOrder: bfNumber(raw.sortOrder) ?? 0,
+        },
+      }),
+    success: async () => {
+      showToast('Widget dibuat', 'Widget ditambahkan ke dashboard.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+function openInMetricModal() {
+  bfFormModal({
+    title: 'Tambah metrik',
+    kicker: 'MKT-15 · Metrik',
+    subtitle: 'Metrik berlaku global untuk seluruh dashboard dan snapshot.',
+    formId: 'in-metric-form',
+    submitLabel: 'Simpan metrik',
+    fields: `
+      <div class="form-field">
+        <label for="in-metric-key">Key <span>*</span></label>
+        <input id="in-metric-key" name="key" type="text" required pattern="[a-z0-9_.]+" placeholder="occupancy_rate" />
+      </div>
+      <div class="form-field">
+        <label for="in-metric-name">Nama <span>*</span></label>
+        <input id="in-metric-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="in-metric-category">Kategori</label>
+        <select id="in-metric-category" name="category">${bfStatusOptions(['occupancy', 'revenue', 'traffic', 'tenant', 'operations', 'finance', 'customer', 'other'], 'other')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-metric-aggregation">Agregasi</label>
+        <select id="in-metric-aggregation" name="aggregation">${bfStatusOptions(['sum', 'avg', 'min', 'max', 'count', 'ratio'], 'sum')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-metric-unit">Satuan</label>
+        <input id="in-metric-unit" name="unit" type="text" placeholder="%" />
+      </div>
+      <div class="form-field">
+        <label for="in-metric-active">Status</label>
+        <select id="in-metric-active" name="isActive">${bfStatusOptions(['active', 'inactive'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/metrics', {
+        method: 'POST',
+        body: {
+          key: raw.key,
+          name: raw.name,
+          category: raw.category,
+          aggregation: raw.aggregation,
+          unit: bfOptional(raw.unit),
+          isActive: raw.isActive === 'active',
+        },
+      }),
+    success: async () => {
+      showToast('Metrik dibuat', 'Metrik siap menampung snapshot.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+function openInSnapshotModal(data) {
+  bfFormModal({
+    title: 'Tambah snapshot metrik',
+    kicker: 'MKT-15 · Snapshot',
+    subtitle: 'Snapshot menyimpan nilai metrik untuk satu periode.',
+    formId: 'in-snapshot-form',
+    submitLabel: 'Simpan snapshot',
+    fields: `
+      <div class="form-field full">
+        <label for="in-snapshot-metric">Metrik <span>*</span></label>
+        <select id="in-snapshot-metric" name="metricId" required>${bfNamedOptions(data.metrics, 'name', '', 'Pilih metrik')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-snapshot-merchant">Merchant</label>
+        <select id="in-snapshot-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-snapshot-market">Pasar</label>
+        <select id="in-snapshot-market" name="marketId">${bfNamedOptions(data.markets, 'name', '', 'Tanpa pasar')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-snapshot-period">Periode <span>*</span></label>
+        <input id="in-snapshot-period" name="periodDate" type="date" required />
+      </div>
+      <div class="form-field">
+        <label for="in-snapshot-value">Nilai <span>*</span></label>
+        <input id="in-snapshot-value" name="value" type="number" step="0.0001" required />
+      </div>
+      <div class="form-field">
+        <label for="in-snapshot-source">Sumber</label>
+        <input id="in-snapshot-source" name="source" type="text" value="manual" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/snapshots', {
+        method: 'POST',
+        body: {
+          metricId: raw.metricId,
+          merchantId: bfOptional(raw.merchantId),
+          marketId: bfOptional(raw.marketId),
+          periodDate: raw.periodDate,
+          value: raw.value,
+          source: raw.source || 'manual',
+        },
+      }),
+    success: async () => {
+      showToast('Snapshot dibuat', 'Nilai metrik tersimpan.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+function openInInsightModal(data) {
+  bfFormModal({
+    title: 'Tambah insight',
+    kicker: 'MKT-15 · Insight',
+    subtitle: 'Insight merangkum temuan dan rekomendasi tindakan.',
+    formId: 'in-insight-form',
+    submitLabel: 'Simpan insight',
+    fields: `
+      <div class="form-field">
+        <label for="in-insight-merchant">Merchant</label>
+        <select id="in-insight-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-insight-market">Pasar</label>
+        <select id="in-insight-market" name="marketId">${bfNamedOptions(data.markets, 'name', '', 'Tanpa pasar')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-insight-type">Tipe</label>
+        <select id="in-insight-type" name="type">${bfStatusOptions(['occupancy', 'revenue', 'traffic', 'tenant', 'trend', 'anomaly', 'benchmark'], 'trend')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-insight-severity">Keparahan</label>
+        <select id="in-insight-severity" name="severity">${bfStatusOptions(['info', 'low', 'medium', 'high', 'critical'], 'info')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="in-insight-title">Judul <span>*</span></label>
+        <input id="in-insight-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field full">
+        <label for="in-insight-summary">Ringkasan</label>
+        <textarea id="in-insight-summary" name="summary" rows="2"></textarea>
+      </div>
+      <div class="form-field full">
+        <label for="in-insight-recommendation">Rekomendasi</label>
+        <textarea id="in-insight-recommendation" name="recommendation" rows="2"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="in-insight-start">Periode mulai</label>
+        <input id="in-insight-start" name="periodStart" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="in-insight-end">Periode akhir</label>
+        <input id="in-insight-end" name="periodEnd" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="in-insight-confidence">Keyakinan (%)</label>
+        <input id="in-insight-confidence" name="confidence" type="number" min="0" max="100" step="0.01" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/insights', {
+        method: 'POST',
+        body: {
+          merchantId: bfOptional(raw.merchantId),
+          marketId: bfOptional(raw.marketId),
+          type: raw.type,
+          severity: raw.severity,
+          title: raw.title,
+          summary: bfOptional(raw.summary),
+          recommendation: bfOptional(raw.recommendation),
+          periodStart: bfOptional(raw.periodStart),
+          periodEnd: bfOptional(raw.periodEnd),
+          confidence: bfOptional(raw.confidence),
+        },
+      }),
+    success: async () => {
+      showToast('Insight dibuat', 'Insight masuk daftar tinjauan.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+function openInReportModal(data) {
+  bfFormModal({
+    title: 'Tambah laporan pasar',
+    kicker: 'MKT-15 · Laporan',
+    subtitle: 'Laporan dapat dibuat untuk merchant, pasar, atau global.',
+    formId: 'in-report-form',
+    submitLabel: 'Simpan laporan',
+    fields: `
+      <div class="form-field">
+        <label for="in-report-merchant">Merchant</label>
+        <select id="in-report-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-report-market">Pasar</label>
+        <select id="in-report-market" name="marketId">${bfNamedOptions(data.markets, 'name', '', 'Tanpa pasar')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="in-report-title">Judul <span>*</span></label>
+        <input id="in-report-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="in-report-type">Tipe</label>
+        <select id="in-report-type" name="reportType">${bfStatusOptions(['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'], 'monthly')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-report-status">Status</label>
+        <select id="in-report-status" name="status">${bfStatusOptions(['draft', 'generating', 'ready'], 'draft')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-report-start">Periode mulai</label>
+        <input id="in-report-start" name="periodStart" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="in-report-end">Periode akhir</label>
+        <input id="in-report-end" name="periodEnd" type="date" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/reports', {
+        method: 'POST',
+        body: {
+          merchantId: bfOptional(raw.merchantId),
+          marketId: bfOptional(raw.marketId),
+          title: raw.title,
+          reportType: raw.reportType,
+          status: raw.status,
+          periodStart: bfOptional(raw.periodStart),
+          periodEnd: bfOptional(raw.periodEnd),
+        },
+      }),
+    success: async () => {
+      showToast('Laporan dibuat', 'Laporan siap dibuatkan ringkasan.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+function openInBenchmarkModal(data) {
+  bfFormModal({
+    title: 'Tambah benchmark',
+    kicker: 'MKT-15 · Benchmark',
+    subtitle: 'Bandingkan nilai metrik pasar terhadap kohort sejenis.',
+    formId: 'in-benchmark-form',
+    submitLabel: 'Simpan benchmark',
+    fields: `
+      <div class="form-field full">
+        <label for="in-benchmark-metric">Metrik <span>*</span></label>
+        <select id="in-benchmark-metric" name="metricId" required>${bfNamedOptions(data.metrics, 'name', '', 'Pilih metrik')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-benchmark-merchant">Merchant</label>
+        <select id="in-benchmark-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-benchmark-market">Pasar</label>
+        <select id="in-benchmark-market" name="marketId">${bfNamedOptions(data.markets, 'name', '', 'Tanpa pasar')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-benchmark-period">Periode <span>*</span></label>
+        <input id="in-benchmark-period" name="periodDate" type="date" required />
+      </div>
+      <div class="form-field">
+        <label for="in-benchmark-value">Nilai <span>*</span></label>
+        <input id="in-benchmark-value" name="value" type="number" step="0.0001" required />
+      </div>
+      <div class="form-field">
+        <label for="in-benchmark-percentile">Persentil</label>
+        <input id="in-benchmark-percentile" name="percentile" type="number" min="0" max="100" step="0.01" />
+      </div>
+      <div class="form-field">
+        <label for="in-benchmark-cohort">Kohort</label>
+        <input id="in-benchmark-cohort" name="cohort" type="text" placeholder="pasar_tradisional" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/benchmarks', {
+        method: 'POST',
+        body: {
+          metricId: raw.metricId,
+          merchantId: bfOptional(raw.merchantId),
+          marketId: bfOptional(raw.marketId),
+          periodDate: raw.periodDate,
+          value: raw.value,
+          percentile: bfOptional(raw.percentile),
+          cohort: bfOptional(raw.cohort),
+        },
+      }),
+    success: async () => {
+      showToast('Benchmark dibuat', 'Data benchmark tersimpan.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+function openInPredictionModal(data) {
+  bfFormModal({
+    title: 'Tambah prediksi metrik',
+    kicker: 'MKT-15 · Prediksi',
+    subtitle: 'Prediksi menyimpan nilai perkiraan beserta rentang keyakinan.',
+    formId: 'in-prediction-form',
+    submitLabel: 'Simpan prediksi',
+    fields: `
+      <div class="form-field full">
+        <label for="in-prediction-metric">Metrik <span>*</span></label>
+        <select id="in-prediction-metric" name="metricId" required>${bfNamedOptions(data.metrics, 'name', '', 'Pilih metrik')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-merchant">Merchant</label>
+        <select id="in-prediction-merchant" name="merchantId">${bfMerchantOptions(data.merchants, '')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-market">Pasar</label>
+        <select id="in-prediction-market" name="marketId">${bfNamedOptions(data.markets, 'name', '', 'Tanpa pasar')}</select>
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-horizon">Horizon <span>*</span></label>
+        <input id="in-prediction-horizon" name="horizonDate" type="date" required />
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-value">Nilai prediksi <span>*</span></label>
+        <input id="in-prediction-value" name="predictedValue" type="number" step="0.0001" required />
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-lower">Batas bawah</label>
+        <input id="in-prediction-lower" name="lowerBound" type="number" step="0.0001" />
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-upper">Batas atas</label>
+        <input id="in-prediction-upper" name="upperBound" type="number" step="0.0001" />
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-model">Model</label>
+        <input id="in-prediction-model" name="model" type="text" value="manual" />
+      </div>
+      <div class="form-field">
+        <label for="in-prediction-confidence">Keyakinan (%)</label>
+        <input id="in-prediction-confidence" name="confidence" type="number" min="0" max="100" step="0.01" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/intelligence/predictions', {
+        method: 'POST',
+        body: {
+          metricId: raw.metricId,
+          merchantId: bfOptional(raw.merchantId),
+          marketId: bfOptional(raw.marketId),
+          horizonDate: raw.horizonDate,
+          predictedValue: raw.predictedValue,
+          lowerBound: bfOptional(raw.lowerBound),
+          upperBound: bfOptional(raw.upperBound),
+          model: raw.model || 'manual',
+          confidence: bfOptional(raw.confidence),
+        },
+      }),
+    success: async () => {
+      showToast('Prediksi dibuat', 'Prediksi metrik tersimpan.');
+      await loadIntelligence(true);
+    },
+  });
+}
+
+async function inRunAction(action, id) {
+  try {
+    if (action.startsWith('insight-')) {
+      const map = {
+        'insight-review': 'review',
+        'insight-action': 'action',
+        'insight-dismiss': 'dismiss',
+      };
+      await api(`/intelligence/insights/${id}/${map[action]}`, { method: 'POST', body: {} });
+      showToast('Insight diperbarui', 'Status insight berubah.');
+    } else if (action === 'report-generate') {
+      await api(`/intelligence/reports/${id}/generate`, { method: 'POST', body: {} });
+      showToast('Laporan dibuat', 'Ringkasan laporan siap.');
+    } else if (action === 'report-archive') {
+      await api(`/intelligence/reports/${id}/archive`, { method: 'POST', body: {} });
+      showToast('Laporan diarsipkan', 'Laporan tidak aktif lagi.');
+    } else if (action === 'prediction-publish') {
+      await api(`/intelligence/predictions/${id}/publish`, { method: 'POST', body: {} });
+      showToast('Prediksi diterbitkan', 'Prediksi tersedia untuk pengguna.');
+    } else if (action === 'prediction-archive') {
+      await api(`/intelligence/predictions/${id}/archive`, { method: 'POST', body: {} });
+      showToast('Prediksi diarsipkan', 'Prediksi tidak aktif lagi.');
+    }
+    await loadIntelligence(true);
+  } catch (error) {
+    showToast('Aksi gagal', error.message, 'error');
+  }
+}
+
 /* -------------------------------- Events ------------------------------ */
 
 function bindEvents() {
@@ -17938,6 +18744,26 @@ function bindEvents() {
     });
   }
 
+  $('#refresh-in-all')?.addEventListener('click', () => loadIntelligence(true));
+  for (const [selector, open] of [
+    ['#create-in-dashboard-button', openInDashboardModal],
+    ['#create-in-widget-button', openInWidgetModal],
+    ['#create-in-metric-button', openInMetricModal],
+    ['#create-in-snapshot-button', openInSnapshotModal],
+    ['#create-in-insight-button', openInInsightModal],
+    ['#create-in-report-button', openInReportModal],
+    ['#create-in-benchmark-button', openInBenchmarkModal],
+    ['#create-in-prediction-button', openInPredictionModal],
+  ]) {
+    $(selector)?.addEventListener('click', async () => {
+      try {
+        open(await bfIntelligenceData());
+      } catch (error) {
+        showToast('Gagal memuat data pendukung', error.message, 'error');
+      }
+    });
+  }
+
   $('#audit-search').addEventListener(
     'input',
     debounce((event) => {
@@ -18079,6 +18905,11 @@ function bindEvents() {
       loadServices(true);
       return;
     }
+    const retryIn = event.target.closest('[data-in-retry]');
+    if (retryIn) {
+      loadIntelligence(true);
+      return;
+    }
 
     const intAction = event.target.closest('[data-int-action]');
     if (intAction) {
@@ -18123,6 +18954,11 @@ function bindEvents() {
     const svAction = event.target.closest('[data-sv-action]');
     if (svAction) {
       void svRunAction(svAction.dataset.svAction, svAction.dataset.svId);
+      return;
+    }
+    const inAction = event.target.closest('[data-in-action]');
+    if (inAction) {
+      void inRunAction(inAction.dataset.inAction, inAction.dataset.inId);
       return;
     }
 

@@ -245,6 +245,21 @@ const PERMISSIONS: PermissionSeed[] = [
     module: 'governance',
   },
   { code: 'audit:read', name: 'View audit logs', module: 'governance' },
+  {
+    code: 'logistics:read',
+    name: 'View logistics providers, zones, drivers, vehicles, and shipments',
+    module: 'logistics',
+  },
+  {
+    code: 'logistics:write',
+    name: 'Create shipments, assign drivers, and record tracking events',
+    module: 'logistics',
+  },
+  {
+    code: 'logistics:manage',
+    name: 'Delete logistics records and manage delivery settings',
+    module: 'logistics',
+  },
 ];
 
 const MEMBER_PERMISSIONS = [
@@ -268,6 +283,9 @@ const MEMBER_PERMISSIONS = [
   'supply_chain:read',
   'supply_chain:write',
   'supply_chain:manage',
+  'logistics:read',
+  'logistics:write',
+  'logistics:manage',
   'marketing:read',
   'marketing:write',
   'marketing:manage',
@@ -315,6 +333,7 @@ const ROLE_SEEDS: Array<{ code: string; name: string; description: string; permi
       'pos:read',
       'inventory:read',
       'supply_chain:read',
+      'logistics:read',
       'marketing:read',
       'crm:read',
       'business:read',

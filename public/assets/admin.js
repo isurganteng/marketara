@@ -13,6 +13,7 @@ const VIEW_TITLES = {
   pos: 'POS',
   inventory: 'Inventori',
   'supply-chain': 'Rantai Pasok',
+  logistics: 'Logistik',
   marketing: 'Pemasaran',
   crm: 'CRM',
   business: 'Bisnis',
@@ -308,6 +309,7 @@ const state = {
   ai: null,
   analytics: null,
   governance: null,
+  logistics: null,
   audit: null,
   pendingCount: 0,
   canWriteCommerce: false,
@@ -340,6 +342,8 @@ const state = {
   canManageAnalytics: false,
   canWriteGovernance: false,
   canManageGovernance: false,
+  canWriteLogistics: false,
+  canManageLogistics: false,
   sequences: {
     overview: 0,
     markets: 0,
@@ -361,6 +365,7 @@ const state = {
     ai: 0,
     analytics: 0,
     governance: 0,
+    logistics: 0,
     audit: 0,
   },
   filters: {
@@ -690,6 +695,8 @@ function applyProfile(profile) {
   const canAi = permissions.includes('*') || permissions.includes('ai:read');
   const canAnalytics = permissions.includes('*') || permissions.includes('analytics:read');
   const canGovernance = permissions.includes('*') || permissions.includes('governance:read');
+  const canLogistics =
+    permissions.includes('*') || permissions.includes('logistics:read');
   state.canWriteCommerce = permissions.includes('*') || permissions.includes('commerce:write');
   state.canManageCommerce = permissions.includes('*') || permissions.includes('commerce:manage');
   state.canWritePayments = permissions.includes('*') || permissions.includes('payment:write');
@@ -730,6 +737,10 @@ function applyProfile(profile) {
     permissions.includes('*') || permissions.includes('governance:write');
   state.canManageGovernance =
     permissions.includes('*') || permissions.includes('governance:manage');
+  state.canWriteLogistics =
+    permissions.includes('*') || permissions.includes('logistics:write');
+  state.canManageLogistics =
+    permissions.includes('*') || permissions.includes('logistics:manage');
   const commerceNav = $('[data-view="commerce"]');
   if (commerceNav) commerceNav.hidden = !canCommerce;
   const ordersNav = $('[data-view="orders"]');
@@ -762,6 +773,8 @@ function applyProfile(profile) {
   if (analyticsNav) analyticsNav.hidden = !canAnalytics;
   const governanceNav = $('[data-view="governance"]');
   if (governanceNav) governanceNav.hidden = !canGovernance;
+  const logisticsNav = $('[data-view="logistics"]');
+  if (logisticsNav) logisticsNav.hidden = !canLogistics;
   for (const selector of [
     '#create-mkt-campaign-button',
     '#create-mkt-promotion-button',
@@ -862,6 +875,19 @@ function applyProfile(profile) {
   ]) {
     const button = $(selector);
     if (button) button.hidden = !state.canWriteGovernance;
+  }
+  for (const selector of [
+    '#create-log-shipment-button',
+    '#create-log-driver-button',
+    '#create-log-vehicle-button',
+    '#create-log-provider-button',
+    '#create-log-zone-button',
+    '#create-log-shift-button',
+    '#create-log-incident-button',
+    '#create-log-tracking-button',
+  ]) {
+    const button = $(selector);
+    if (button) button.hidden = !state.canWriteLogistics;
   }
   for (const selector of [
     '#create-sc-supplier-button',
@@ -1055,6 +1081,7 @@ function loadView(view) {
   if (view === 'ai') return loadAi(true);
   if (view === 'analytics') return loadAnalytics(true);
   if (view === 'governance') return loadGovernance(true);
+  if (view === 'logistics') return loadLogistics(true);
   if (view === 'audit') return loadAudit();
   return undefined;
 }
@@ -10910,6 +10937,41 @@ const BF_STATUS_LABELS = {
   denial_of_service: 'Denial of service',
   malware: 'Malware',
   phishing: 'Phishing',
+  courier: 'Kurir',
+  freight: 'Kargo',
+  instant: 'Instan',
+  third_party: 'Pihak ketiga',
+  internal: 'Internal',
+  partner: 'Mitra',
+  freelance: 'Lepas',
+  available: 'Tersedia',
+  on_delivery: 'Sedang mengantar',
+  break: 'Istirahat',
+  offline: 'Offline',
+  motorcycle: 'Motor',
+  car: 'Mobil',
+  van: 'Van',
+  truck: 'Truk',
+  bicycle: 'Sepeda',
+  maintenance: 'Perawatan',
+  assigned: 'Ditugaskan',
+  picked_up: 'Sudah diambil',
+  in_transit: 'Dalam perjalanan',
+  out_for_delivery: 'Menuju alamat',
+  returned: 'Dikembalikan',
+  normal: 'Normal',
+  urgent: 'Mendesak',
+  status_update: 'Pembaruan status',
+  location_update: 'Pembaruan lokasi',
+  note: 'Catatan',
+  exception: 'Eksepsi',
+  proof_of_delivery: 'Bukti terkirim',
+  late_delivery: 'Terlambat',
+  damaged: 'Rusak',
+  lost: 'Hilang',
+  failed_delivery: 'Gagal antar',
+  accident: 'Kecelakaan',
+  investigating: 'Investigasi',
 };
 
 function bfStatus(value) {
@@ -11060,6 +11122,11 @@ async function bfAnalyticsData() {
 async function bfGovernanceData() {
   if (!state.governance) await loadGovernance(true);
   return state.governance;
+}
+
+async function bfLogisticsData() {
+  if (!state.logistics) await loadLogistics(true);
+  return state.logistics;
 }
 
 /* ------------------------------- Bisnis ------------------------------- */
@@ -14616,6 +14683,1028 @@ async function govRunAction(action, id) {
   }
 }
 
+/* ------------------------------- Logistik ----------------------------- */
+
+const LOG_TABLES = [
+  '#log-shipments-table',
+  '#log-drivers-table',
+  '#log-vehicles-table',
+  '#log-providers-table',
+  '#log-zones-table',
+  '#log-shifts-table',
+  '#log-incidents-table',
+  '#log-tracking-table',
+];
+
+const LOG_TRANSITIONS = {
+  pending: ['assigned', 'cancelled'],
+  assigned: ['picked_up', 'cancelled'],
+  picked_up: ['in_transit', 'failed', 'cancelled'],
+  in_transit: ['out_for_delivery', 'failed', 'returned', 'cancelled'],
+  out_for_delivery: ['delivered', 'failed', 'returned'],
+  failed: ['returned', 'cancelled'],
+  delivered: [],
+  returned: [],
+  cancelled: [],
+};
+
+function logTerminal(status) {
+  return status === 'delivered' || status === 'returned' || status === 'cancelled';
+}
+
+async function loadLogistics(force = false) {
+  const sequence = ++state.sequences.logistics;
+  if (!force && state.logistics) {
+    renderLogistics();
+    return;
+  }
+  for (const selector of LOG_TABLES) {
+    const host = $(selector);
+    if (host) host.innerHTML = tableLoading(2);
+  }
+  try {
+    const results = await Promise.all([
+      api('/logistics/shipments?limit=100'),
+      api('/logistics/drivers?limit=100'),
+      api('/logistics/vehicles?limit=100'),
+      api('/logistics/providers?limit=100'),
+      api('/logistics/zones?limit=100'),
+      api('/logistics/shifts?limit=100'),
+      api('/logistics/incidents?limit=100'),
+      api('/logistics/tracking-events?limit=100'),
+      api('/merchants?limit=100'),
+    ]);
+    if (sequence !== state.sequences.logistics) return;
+    state.logistics = {
+      shipments: results[0].data ?? [],
+      drivers: results[1].data ?? [],
+      vehicles: results[2].data ?? [],
+      providers: results[3].data ?? [],
+      zones: results[4].data ?? [],
+      shifts: results[5].data ?? [],
+      incidents: results[6].data ?? [],
+      tracking: results[7].data ?? [],
+      merchants: results[8].data ?? [],
+    };
+    renderLogistics();
+  } catch (error) {
+    if (sequence !== state.sequences.logistics) return;
+    for (const selector of LOG_TABLES) {
+      const host = $(selector);
+      if (host) host.innerHTML = errorState(error.message, 'data-log-retry');
+    }
+    showToast('Gagal memuat logistik', error.message, 'error');
+  }
+}
+
+function renderLogistics() {
+  const data = state.logistics;
+  if (!data) return;
+  const transit = data.shipments.filter((row) =>
+    ['assigned', 'picked_up', 'in_transit', 'out_for_delivery'].includes(row.status),
+  ).length;
+  const available = data.drivers.filter(
+    (row) => row.status === 'active' && row.availability === 'available',
+  ).length;
+  const openIncidents = data.incidents.filter(
+    (row) => row.status === 'open' || row.status === 'investigating',
+  ).length;
+
+  scSetText('#log-stat-shipments', formatNumber(data.shipments.length));
+  scSetText('#log-stat-transit', formatNumber(transit));
+  scSetText('#log-stat-drivers', formatNumber(available));
+  scSetText('#log-stat-incidents', formatNumber(openIncidents));
+  scSetBadge('#log-shipment-count', data.shipments.length, 'resi');
+  scSetBadge('#log-driver-count', data.drivers.length, 'pengemudi');
+  scSetBadge('#log-vehicle-count', data.vehicles.length, 'kendaraan');
+  scSetBadge('#log-provider-count', data.providers.length, 'penyedia');
+  scSetBadge('#log-zone-count', data.zones.length, 'zona');
+  scSetBadge('#log-shift-count', data.shifts.length, 'shift');
+  scSetBadge('#log-incident-count', data.incidents.length, 'insiden');
+  scSetBadge('#log-tracking-count', data.tracking.length, 'event');
+
+  scRenderTable(
+    '#log-shipments-table',
+    ['Resi', 'Penerima', 'Merchant', 'Kurir', 'Status', 'Prioritas', 'Aksi'],
+    data.shipments,
+    (row) => {
+      const transitions = LOG_TRANSITIONS[row.status] ?? [];
+      const actions = [];
+      if (state.canWriteLogistics && (row.status === 'pending' || row.status === 'assigned')) {
+        actions.push(
+          scButton(
+            'Tugaskan',
+            `data-log-action="assign" data-log-id="${escapeHtml(row.id)}"`,
+          ),
+        );
+      }
+      if (state.canWriteLogistics && transitions.some((item) => item !== 'cancelled')) {
+        actions.push(
+          scButton(
+            'Status',
+            `data-log-action="status" data-log-id="${escapeHtml(row.id)}"`,
+          ),
+        );
+      }
+      if (state.canWriteLogistics && transitions.includes('cancelled')) {
+        actions.push(
+          scButton(
+            'Batal',
+            `data-log-action="cancel" data-log-id="${escapeHtml(row.id)}"`,
+          ),
+        );
+      }
+      return `
+        <tr>
+          <td><span class="cell-main cell-code">${escapeHtml(row.trackingNumber)}</span><span class="cell-sub cell-muted">${escapeHtml(formatDateTime(row.createdAt))}</span></td>
+          <td><span class="cell-main">${escapeHtml(row.recipientName)}</span><span class="cell-sub cell-muted">${escapeHtml(row.city ?? row.deliveryAddress ?? '')}</span></td>
+          <td>${escapeHtml(row.merchantName ?? '—')}</td>
+          <td><span class="cell-main">${escapeHtml(row.driverName ?? 'Belum ditugaskan')}</span><span class="cell-sub cell-muted">${escapeHtml(row.providerName ?? '—')}</span></td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${bfStatus(row.priority)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada pengiriman',
+    'Buat pengiriman untuk mulai menugaskan pengemudi.',
+  );
+
+  scRenderTable(
+    '#log-drivers-table',
+    ['Pengemudi', 'Merchant', 'Tipe', 'Ketersediaan', 'Status', 'Rating'],
+    data.drivers,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${bfStatus(row.type)}</td>
+        <td>${bfStatus(row.availability)}</td>
+        <td>${bfStatus(row.status)}</td>
+        <td>${escapeHtml(String(row.rating ?? '0'))} · ${formatNumber(row.totalDeliveries)} antar</td>
+      </tr>
+    `,
+    'Belum ada pengemudi',
+    'Tambahkan pengemudi internal atau mitra.',
+  );
+
+  scRenderTable(
+    '#log-vehicles-table',
+    ['Nomor polisi', 'Pengemudi', 'Tipe', 'Kapasitas', 'Asuransi', 'Status'],
+    data.vehicles,
+    (row) => `
+      <tr>
+        <td><span class="cell-main cell-code">${escapeHtml(row.plateNumber)}</span><span class="cell-sub cell-muted">${escapeHtml([row.brand, row.model].filter(Boolean).join(' ') || '—')}</span></td>
+        <td>${escapeHtml(row.driverName ?? '—')}</td>
+        <td>${bfStatus(row.type)}</td>
+        <td>${row.capacityKg ? `${formatNumber(Number(row.capacityKg))} kg` : '—'}</td>
+        <td class="cell-muted">${escapeHtml(row.insuranceExpiry ? formatDate(row.insuranceExpiry) : '—')}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada kendaraan',
+    'Daftarkan kendaraan agar dapat ditugaskan ke pengiriman.',
+  );
+
+  scRenderTable(
+    '#log-providers-table',
+    ['Penyedia', 'Merchant', 'Tipe', 'Kontak', 'Status'],
+    data.providers,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-code">${escapeHtml(row.code)}</span></td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${bfStatus(row.type)}</td>
+        <td><span class="cell-main">${escapeHtml(row.contactName ?? '—')}</span><span class="cell-sub cell-muted">${escapeHtml(row.contactPhone ?? row.contactEmail ?? '')}</span></td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada penyedia logistik',
+    'Tambahkan kurir, kargo, atau armada internal.',
+  );
+
+  scRenderTable(
+    '#log-zones-table',
+    ['Zona', 'Merchant', 'Penyedia', 'Tarif', 'ETA', 'COD', 'Status'],
+    data.zones,
+    (row) => `
+      <tr>
+        <td><span class="cell-main">${escapeHtml(row.name)}</span><span class="cell-sub cell-muted">${escapeHtml([row.city, row.province].filter(Boolean).join(', ') || '—')}</span></td>
+        <td>${escapeHtml(row.merchantName ?? '—')}</td>
+        <td>${escapeHtml(row.providerName ?? '—')}</td>
+        <td>${bfMoney(row.baseFee)} + ${bfMoney(row.perKmFee)}/km</td>
+        <td>${row.minEtaMinutes || row.maxEtaMinutes ? `${formatNumber(row.minEtaMinutes ?? 0)}–${formatNumber(row.maxEtaMinutes ?? 0)} mnt` : '—'}</td>
+        <td>${row.codEnabled ? 'Ya' : 'Tidak'}</td>
+        <td>${bfStatus(row.status)}</td>
+      </tr>
+    `,
+    'Belum ada zona pengiriman',
+    'Zona menentukan tarif dan estimasi waktu antar.',
+  );
+
+  scRenderTable(
+    '#log-shifts-table',
+    ['Shift', 'Pengemudi', 'Kendaraan', 'Mulai', 'Selesai', 'Antar', 'Status', 'Aksi'],
+    data.shifts,
+    (row) => {
+      const actions = [];
+      if (state.canWriteLogistics && row.status === 'open') {
+        actions.push(
+          scButton(
+            'Tutup shift',
+            `data-log-action="close-shift" data-log-id="${escapeHtml(row.id)}"`,
+          ),
+        );
+      }
+      return `
+        <tr>
+          <td class="cell-code">${escapeHtml(row.shiftNumber)}</td>
+          <td>${escapeHtml(row.driverName ?? '—')}</td>
+          <td class="cell-code">${escapeHtml(row.plateNumber ?? '—')}</td>
+          <td class="cell-muted">${escapeHtml(formatDateTime(row.startedAt))}</td>
+          <td class="cell-muted">${escapeHtml(row.endedAt ? formatDateTime(row.endedAt) : '—')}</td>
+          <td>${formatNumber(row.totalDeliveries)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada shift',
+    'Buka shift saat pengemudi mulai bertugas.',
+  );
+
+  scRenderTable(
+    '#log-incidents-table',
+    ['Insiden', 'Pengiriman', 'Tipe', 'Keparahan', 'Status', 'Aksi'],
+    data.incidents,
+    (row) => {
+      const actions = [];
+      if (
+        state.canWriteLogistics &&
+        row.status !== 'resolved' &&
+        row.status !== 'closed'
+      ) {
+        actions.push(
+          scButton(
+            'Selesaikan',
+            `data-log-action="resolve-incident" data-log-id="${escapeHtml(row.id)}"`,
+          ),
+        );
+      }
+      return `
+        <tr>
+          <td><span class="cell-main">${escapeHtml(row.title)}</span><span class="cell-sub cell-code">${escapeHtml(row.incidentNumber)}</span></td>
+          <td class="cell-code">${escapeHtml(row.trackingNumber ?? '—')}</td>
+          <td>${bfStatus(row.type)}</td>
+          <td>${bfStatus(row.severity)}</td>
+          <td>${bfStatus(row.status)}</td>
+          <td>${scActions(actions)}</td>
+        </tr>
+      `;
+    },
+    'Belum ada insiden pengiriman',
+    'Catat kendala pengiriman untuk penanganan dan audit.',
+  );
+
+  scRenderTable(
+    '#log-tracking-table',
+    ['Waktu', 'Resi', 'Event', 'Status', 'Lokasi', 'Deskripsi'],
+    data.tracking,
+    (row) => `
+      <tr>
+        <td class="cell-muted">${escapeHtml(formatDateTime(row.occurredAt))}</td>
+        <td class="cell-code">${escapeHtml(row.trackingNumber ?? '—')}</td>
+        <td>${bfStatus(row.eventType)}</td>
+        <td>${row.status ? bfStatus(row.status) : '—'}</td>
+        <td class="cell-muted">${escapeHtml(row.location ?? '—')}</td>
+        <td class="cell-muted">${escapeHtml(row.description ?? '—')}</td>
+      </tr>
+    `,
+    'Belum ada event pelacakan',
+    'Event tercatat otomatis saat status pengiriman berubah.',
+  );
+}
+
+function openLogShipmentModal(data) {
+  bfFormModal({
+    title: 'Buat pengiriman',
+    kicker: 'MKT-09 · Pengiriman',
+    subtitle: 'Catat pengiriman baru dan tentukan penerima serta tujuan.',
+    formId: 'log-shipment-form',
+    submitLabel: 'Simpan pengiriman',
+    fields: `
+      <div class="form-field full">
+        <label for="log-shipment-merchant">Merchant <span>*</span></label>
+        <select id="log-shipment-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-recipient">Nama penerima <span>*</span></label>
+        <input id="log-shipment-recipient" name="recipientName" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-phone">Telepon penerima</label>
+        <input id="log-shipment-phone" name="recipientPhone" type="text" placeholder="0812..." />
+      </div>
+      <div class="form-field full">
+        <label for="log-shipment-address">Alamat tujuan <span>*</span></label>
+        <textarea id="log-shipment-address" name="deliveryAddress" rows="2" required minlength="4"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-city">Kota</label>
+        <input id="log-shipment-city" name="city" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-province">Provinsi</label>
+        <input id="log-shipment-province" name="province" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-provider">Penyedia</label>
+        <select id="log-shipment-provider" name="providerId">${bfNamedOptions(data.providers, 'name', '', 'Tanpa penyedia')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-zone">Zona</label>
+        <select id="log-shipment-zone" name="zoneId">${bfNamedOptions(data.zones, 'name', '', 'Tanpa zona')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-driver">Pengemudi</label>
+        <select id="log-shipment-driver" name="driverId">${bfNamedOptions(data.drivers, 'name', '', 'Belum ditugaskan')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-priority">Prioritas</label>
+        <select id="log-shipment-priority" name="priority">${bfStatusOptions(['low', 'normal', 'high', 'urgent'], 'normal')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-fee">Ongkir</label>
+        <input id="log-shipment-fee" name="shippingFee" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-cod">Nominal COD</label>
+        <input id="log-shipment-cod" name="codAmount" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="log-shipment-packages">Jumlah paket</label>
+        <input id="log-shipment-packages" name="packageCount" type="number" min="1" value="1" />
+      </div>
+      <div class="form-field full">
+        <label for="log-shipment-schedule">Jadwal antar</label>
+        <input id="log-shipment-schedule" name="scheduledDeliveryAt" type="datetime-local" />
+      </div>
+      <div class="form-field full">
+        <label for="log-shipment-notes">Catatan</label>
+        <textarea id="log-shipment-notes" name="notes" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/shipments', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          recipientName: raw.recipientName,
+          recipientPhone: bfOptional(raw.recipientPhone),
+          deliveryAddress: raw.deliveryAddress,
+          city: bfOptional(raw.city),
+          province: bfOptional(raw.province),
+          providerId: bfOptional(raw.providerId),
+          zoneId: bfOptional(raw.zoneId),
+          driverId: bfOptional(raw.driverId),
+          priority: raw.priority,
+          shippingFee: bfOptional(raw.shippingFee) ?? '0',
+          codAmount: bfOptional(raw.codAmount) ?? '0',
+          packageCount: bfNumber(raw.packageCount) ?? 1,
+          scheduledDeliveryAt: bfOptional(raw.scheduledDeliveryAt),
+          notes: bfOptional(raw.notes),
+        },
+      }),
+    success: async () => {
+      showToast('Pengiriman dibuat', 'Resi baru siap ditugaskan.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogDriverModal(data) {
+  bfFormModal({
+    title: 'Tambah pengemudi',
+    kicker: 'MKT-09 · Pengemudi',
+    subtitle: 'Daftarkan pengemudi internal, mitra, atau lepas.',
+    formId: 'log-driver-form',
+    submitLabel: 'Simpan pengemudi',
+    fields: `
+      <div class="form-field full">
+        <label for="log-driver-merchant">Merchant <span>*</span></label>
+        <select id="log-driver-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-driver-name">Nama <span>*</span></label>
+        <input id="log-driver-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="log-driver-phone">Telepon</label>
+        <input id="log-driver-phone" name="phone" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-driver-license">Nomor SIM</label>
+        <input id="log-driver-license" name="licenseNumber" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-driver-license-expiry">Masa SIM</label>
+        <input id="log-driver-license-expiry" name="licenseExpiry" type="date" />
+      </div>
+      <div class="form-field">
+        <label for="log-driver-type">Tipe</label>
+        <select id="log-driver-type" name="type">${bfStatusOptions(['internal', 'partner', 'freelance'], 'internal')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-driver-status">Status</label>
+        <select id="log-driver-status" name="status">${bfStatusOptions(['active', 'inactive', 'suspended'], 'active')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-driver-availability">Ketersediaan</label>
+        <select id="log-driver-availability" name="availability">${bfStatusOptions(['available', 'on_delivery', 'break', 'offline'], 'offline')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-driver-rating">Rating</label>
+        <input id="log-driver-rating" name="rating" type="number" min="0" max="5" step="0.01" value="5" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/drivers', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          name: raw.name,
+          phone: bfOptional(raw.phone),
+          licenseNumber: bfOptional(raw.licenseNumber),
+          licenseExpiry: bfOptional(raw.licenseExpiry),
+          type: raw.type,
+          status: raw.status,
+          availability: raw.availability,
+          rating: bfOptional(raw.rating) ?? '0',
+        },
+      }),
+    success: async () => {
+      showToast('Pengemudi ditambahkan', 'Pengemudi siap ditugaskan.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogVehicleModal(data) {
+  bfFormModal({
+    title: 'Tambah kendaraan',
+    kicker: 'MKT-09 · Kendaraan',
+    subtitle: 'Daftarkan kendaraan operasional beserta kapasitasnya.',
+    formId: 'log-vehicle-form',
+    submitLabel: 'Simpan kendaraan',
+    fields: `
+      <div class="form-field full">
+        <label for="log-vehicle-merchant">Merchant <span>*</span></label>
+        <select id="log-vehicle-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-driver">Pengemudi</label>
+        <select id="log-vehicle-driver" name="driverId">${bfNamedOptions(data.drivers, 'name', '', 'Tanpa pengemudi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-plate">Nomor polisi <span>*</span></label>
+        <input id="log-vehicle-plate" name="plateNumber" type="text" required minlength="2" placeholder="B 1234 CD" />
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-type">Tipe</label>
+        <select id="log-vehicle-type" name="type">${bfStatusOptions(['motorcycle', 'car', 'van', 'truck', 'bicycle', 'other'], 'motorcycle')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-brand">Merek</label>
+        <input id="log-vehicle-brand" name="brand" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-model">Model</label>
+        <input id="log-vehicle-model" name="model" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-capacity">Kapasitas (kg)</label>
+        <input id="log-vehicle-capacity" name="capacityKg" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-status">Status</label>
+        <select id="log-vehicle-status" name="status">${bfStatusOptions(['active', 'maintenance', 'inactive'], 'active')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-vehicle-insurance">Asuransi hingga</label>
+        <input id="log-vehicle-insurance" name="insuranceExpiry" type="date" />
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/vehicles', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          driverId: bfOptional(raw.driverId),
+          plateNumber: raw.plateNumber,
+          type: raw.type,
+          brand: bfOptional(raw.brand),
+          model: bfOptional(raw.model),
+          capacityKg: bfOptional(raw.capacityKg),
+          status: raw.status,
+          insuranceExpiry: bfOptional(raw.insuranceExpiry),
+        },
+      }),
+    success: async () => {
+      showToast('Kendaraan ditambahkan', 'Kendaraan siap dipakai.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogProviderModal(data) {
+  bfFormModal({
+    title: 'Tambah penyedia logistik',
+    kicker: 'MKT-09 · Penyedia',
+    subtitle: 'Catat kurir, kargo, layanan instan, atau armada sendiri.',
+    formId: 'log-provider-form',
+    submitLabel: 'Simpan penyedia',
+    fields: `
+      <div class="form-field full">
+        <label for="log-provider-merchant">Merchant <span>*</span></label>
+        <select id="log-provider-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-provider-name">Nama <span>*</span></label>
+        <input id="log-provider-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="log-provider-type">Tipe</label>
+        <select id="log-provider-type" name="type">${bfStatusOptions(['courier', 'freight', 'instant', 'third_party', 'internal'], 'third_party')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-provider-contact">Kontak</label>
+        <input id="log-provider-contact" name="contactName" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-provider-phone">Telepon</label>
+        <input id="log-provider-phone" name="contactPhone" type="text" />
+      </div>
+      <div class="form-field full">
+        <label for="log-provider-email">Email</label>
+        <input id="log-provider-email" name="contactEmail" type="email" />
+      </div>
+      <div class="form-field full">
+        <label for="log-provider-tracking">URL pelacakan</label>
+        <input id="log-provider-tracking" name="trackingUrl" type="url" placeholder="https://..." />
+      </div>
+      <div class="form-field">
+        <label for="log-provider-status">Status</label>
+        <select id="log-provider-status" name="status">${bfStatusOptions(['active', 'inactive', 'suspended'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/providers', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          name: raw.name,
+          type: raw.type,
+          contactName: bfOptional(raw.contactName),
+          contactPhone: bfOptional(raw.contactPhone),
+          contactEmail: bfOptional(raw.contactEmail),
+          trackingUrl: bfOptional(raw.trackingUrl),
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Penyedia ditambahkan', 'Penyedia logistik tersimpan.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogZoneModal(data) {
+  bfFormModal({
+    title: 'Tambah zona pengiriman',
+    kicker: 'MKT-09 · Zona',
+    subtitle: 'Atur cakupan wilayah, tarif, dan estimasi waktu antar.',
+    formId: 'log-zone-form',
+    submitLabel: 'Simpan zona',
+    fields: `
+      <div class="form-field full">
+        <label for="log-zone-merchant">Merchant <span>*</span></label>
+        <select id="log-zone-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-zone-name">Nama zona <span>*</span></label>
+        <input id="log-zone-name" name="name" type="text" required minlength="2" />
+      </div>
+      <div class="form-field">
+        <label for="log-zone-provider">Penyedia</label>
+        <select id="log-zone-provider" name="providerId">${bfNamedOptions(data.providers, 'name', '', 'Tanpa penyedia')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-zone-city">Kota</label>
+        <input id="log-zone-city" name="city" type="text" />
+      </div>
+      <div class="form-field">
+        <label for="log-zone-province">Provinsi</label>
+        <input id="log-zone-province" name="province" type="text" />
+      </div>
+      <div class="form-field full">
+        <label for="log-zone-postal">Kode pos</label>
+        <input id="log-zone-postal" name="postalCodes" type="text" placeholder="40111, 40112" />
+        <small class="form-hint">Pisahkan beberapa kode pos dengan koma.</small>
+      </div>
+      <div class="form-field">
+        <label for="log-zone-base">Tarif dasar</label>
+        <input id="log-zone-base" name="baseFee" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="log-zone-perkm">Tarif per km</label>
+        <input id="log-zone-perkm" name="perKmFee" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field">
+        <label for="log-zone-min-eta">ETA min (menit)</label>
+        <input id="log-zone-min-eta" name="minEtaMinutes" type="number" min="0" />
+      </div>
+      <div class="form-field">
+        <label for="log-zone-max-eta">ETA maks (menit)</label>
+        <input id="log-zone-max-eta" name="maxEtaMinutes" type="number" min="0" />
+      </div>
+      <div class="form-field">
+        <label for="log-zone-cod">COD</label>
+        <select id="log-zone-cod" name="codEnabled">${bfStatusOptions(['active', 'inactive'], 'inactive')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-zone-status">Status</label>
+        <select id="log-zone-status" name="status">${bfStatusOptions(['active', 'inactive'], 'active')}</select>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/zones', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          providerId: bfOptional(raw.providerId),
+          name: raw.name,
+          city: bfOptional(raw.city),
+          province: bfOptional(raw.province),
+          postalCodes: (raw.postalCodes || '')
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean),
+          baseFee: bfOptional(raw.baseFee) ?? '0',
+          perKmFee: bfOptional(raw.perKmFee) ?? '0',
+          minEtaMinutes: bfNumber(raw.minEtaMinutes),
+          maxEtaMinutes: bfNumber(raw.maxEtaMinutes),
+          codEnabled: raw.codEnabled === 'active',
+          status: raw.status,
+        },
+      }),
+    success: async () => {
+      showToast('Zona ditambahkan', 'Zona pengiriman tersimpan.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogShiftModal(data) {
+  bfFormModal({
+    title: 'Buka shift pengemudi',
+    kicker: 'MKT-09 · Shift',
+    subtitle: 'Mulai shift agar pengemudi dapat ditugaskan mengantar.',
+    formId: 'log-shift-form',
+    submitLabel: 'Buka shift',
+    fields: `
+      <div class="form-field full">
+        <label for="log-shift-merchant">Merchant <span>*</span></label>
+        <select id="log-shift-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shift-driver">Pengemudi <span>*</span></label>
+        <select id="log-shift-driver" name="driverId" required>${bfNamedOptions(data.drivers, 'name', '', 'Pilih pengemudi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shift-vehicle">Kendaraan</label>
+        <select id="log-shift-vehicle" name="vehicleId">${bfNamedOptions(data.vehicles, 'plateNumber', '', 'Tanpa kendaraan')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-shift-odometer">Odometer awal</label>
+        <input id="log-shift-odometer" name="startOdometer" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field full">
+        <label for="log-shift-notes">Catatan</label>
+        <textarea id="log-shift-notes" name="notes" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/shifts', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          driverId: raw.driverId,
+          vehicleId: bfOptional(raw.vehicleId),
+          startOdometer: bfOptional(raw.startOdometer),
+          notes: bfOptional(raw.notes),
+        },
+      }),
+    success: async () => {
+      showToast('Shift dibuka', 'Pengemudi mulai bertugas.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogIncidentModal(data) {
+  bfFormModal({
+    title: 'Catat insiden pengiriman',
+    kicker: 'MKT-09 · Insiden',
+    subtitle: 'Dokumentasikan kendala agar penanganan terlacak.',
+    formId: 'log-incident-form',
+    submitLabel: 'Simpan insiden',
+    fields: `
+      <div class="form-field full">
+        <label for="log-incident-merchant">Merchant <span>*</span></label>
+        <select id="log-incident-merchant" name="merchantId" required>${bfMerchantOptions(data.merchants)}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-incident-shipment">Pengiriman</label>
+        <select id="log-incident-shipment" name="shipmentId">${bfNamedOptions(data.shipments, 'trackingNumber', '', 'Tanpa pengiriman')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-incident-driver">Pengemudi</label>
+        <select id="log-incident-driver" name="driverId">${bfNamedOptions(data.drivers, 'name', '', 'Tanpa pengemudi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-incident-type">Tipe</label>
+        <select id="log-incident-type" name="type">${bfStatusOptions(['late_delivery', 'damaged', 'lost', 'failed_delivery', 'accident', 'other'], 'other')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-incident-severity">Keparahan</label>
+        <select id="log-incident-severity" name="severity">${bfStatusOptions(['low', 'medium', 'high', 'critical'], 'medium')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="log-incident-title">Judul <span>*</span></label>
+        <input id="log-incident-title" name="title" type="text" required minlength="2" />
+      </div>
+      <div class="form-field full">
+        <label for="log-incident-description">Deskripsi</label>
+        <textarea id="log-incident-description" name="description" rows="3"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/incidents', {
+        method: 'POST',
+        body: {
+          merchantId: raw.merchantId,
+          shipmentId: bfOptional(raw.shipmentId),
+          driverId: bfOptional(raw.driverId),
+          type: raw.type,
+          severity: raw.severity,
+          title: raw.title,
+          description: bfOptional(raw.description),
+        },
+      }),
+    success: async () => {
+      showToast('Insiden dicatat', 'Insiden masuk daftar penanganan.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogTrackingModal(data) {
+  bfFormModal({
+    title: 'Catat event pelacakan',
+    kicker: 'MKT-09 · Pelacakan',
+    subtitle: 'Tambahkan pembaruan lokasi atau status untuk sebuah resi.',
+    formId: 'log-tracking-form',
+    submitLabel: 'Simpan event',
+    fields: `
+      <div class="form-field full">
+        <label for="log-tracking-shipment">Pengiriman <span>*</span></label>
+        <select id="log-tracking-shipment" name="shipmentId" required>${bfNamedOptions(data.shipments, 'trackingNumber', '', 'Pilih resi')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-tracking-type">Tipe event</label>
+        <select id="log-tracking-type" name="eventType">${bfStatusOptions(['status_update', 'location_update', 'note', 'exception', 'proof_of_delivery'], 'location_update')}</select>
+      </div>
+      <div class="form-field">
+        <label for="log-tracking-status">Status baru</label>
+        <select id="log-tracking-status" name="status"><option value="">Tidak berubah</option>${bfStatusOptions(['pending', 'assigned', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered', 'failed', 'returned', 'cancelled'], '')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="log-tracking-location">Lokasi</label>
+        <input id="log-tracking-location" name="location" type="text" placeholder="Gudang Bandung" />
+      </div>
+      <div class="form-field full">
+        <label for="log-tracking-description">Deskripsi</label>
+        <textarea id="log-tracking-description" name="description" rows="3"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api('/logistics/tracking-events', {
+        method: 'POST',
+        body: {
+          shipmentId: raw.shipmentId,
+          eventType: raw.eventType,
+          status: bfOptional(raw.status),
+          location: bfOptional(raw.location),
+          description: bfOptional(raw.description),
+        },
+      }),
+    success: async () => {
+      showToast('Event dicatat', 'Riwayat pelacakan diperbarui.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogAssignModal(data, shipment) {
+  const availableDrivers = data.drivers.filter(
+    (row) => row.merchantId === shipment.merchantId && row.status === 'active',
+  );
+  const availableVehicles = data.vehicles.filter(
+    (row) => row.merchantId === shipment.merchantId && row.status === 'active',
+  );
+  bfFormModal({
+    title: 'Tugaskan pengemudi',
+    kicker: 'MKT-09 · Penugasan',
+    subtitle: `Resi ${shipment.trackingNumber} untuk ${shipment.recipientName}.`,
+    formId: 'log-assign-form',
+    submitLabel: 'Tugaskan',
+    fields: `
+      <div class="form-field full">
+        <label for="log-assign-driver">Pengemudi <span>*</span></label>
+        <select id="log-assign-driver" name="driverId" required>${bfNamedOptions(availableDrivers, 'name', shipment.driverId ?? '', 'Pilih pengemudi')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="log-assign-vehicle">Kendaraan</label>
+        <select id="log-assign-vehicle" name="vehicleId">${bfNamedOptions(availableVehicles, 'plateNumber', shipment.vehicleId ?? '', 'Tanpa kendaraan')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="log-assign-note">Catatan</label>
+        <input id="log-assign-note" name="note" type="text" />
+      </div>
+    `,
+    submit: (raw) =>
+      api(`/logistics/shipments/${shipment.id}/assign`, {
+        method: 'POST',
+        body: {
+          driverId: raw.driverId,
+          vehicleId: bfOptional(raw.vehicleId),
+          note: bfOptional(raw.note),
+        },
+      }),
+    success: async () => {
+      showToast('Pengemudi ditugaskan', 'Pengiriman siap diambil.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogStatusModal(shipment) {
+  const options = LOG_TRANSITIONS[shipment.status] ?? [];
+  bfFormModal({
+    title: 'Perbarui status pengiriman',
+    kicker: 'MKT-09 · Status',
+    subtitle: `Resi ${shipment.trackingNumber} saat ini ${BF_STATUS_LABELS[shipment.status] ?? shipment.status}.`,
+    formId: 'log-status-form',
+    submitLabel: 'Simpan status',
+    fields: `
+      <div class="form-field full">
+        <label for="log-status-new">Status baru <span>*</span></label>
+        <select id="log-status-new" name="status" required>${bfStatusOptions(options, options[0] ?? '')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="log-status-location">Lokasi</label>
+        <input id="log-status-location" name="location" type="text" />
+      </div>
+      <div class="form-field full">
+        <label for="log-status-description">Catatan</label>
+        <textarea id="log-status-description" name="description" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api(`/logistics/shipments/${shipment.id}/status`, {
+        method: 'POST',
+        body: {
+          status: raw.status,
+          location: bfOptional(raw.location),
+          description: bfOptional(raw.description),
+        },
+      }),
+    success: async () => {
+      showToast('Status diperbarui', 'Pengiriman dan pelacakan tersinkron.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogShiftCloseModal(shift) {
+  bfFormModal({
+    title: 'Tutup shift pengemudi',
+    kicker: 'MKT-09 · Shift',
+    subtitle: `Shift ${shift.shiftNumber} milik ${shift.driverName ?? 'pengemudi'}.`,
+    formId: 'log-shift-close-form',
+    submitLabel: 'Tutup shift',
+    fields: `
+      <div class="form-field">
+        <label for="log-shift-end-odometer">Odometer akhir</label>
+        <input id="log-shift-end-odometer" name="endOdometer" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field">
+        <label for="log-shift-deliveries">Total antar</label>
+        <input id="log-shift-deliveries" name="totalDeliveries" type="number" min="0" value="${escapeHtml(String(shift.totalDeliveries ?? 0))}" />
+      </div>
+      <div class="form-field">
+        <label for="log-shift-distance">Jarak (km)</label>
+        <input id="log-shift-distance" name="totalDistanceKm" type="number" min="0" step="0.01" />
+      </div>
+      <div class="form-field">
+        <label for="log-shift-cash">Kas terkumpul</label>
+        <input id="log-shift-cash" name="cashCollected" type="number" min="0" step="0.01" value="0" />
+      </div>
+      <div class="form-field full">
+        <label for="log-shift-close-notes">Catatan</label>
+        <textarea id="log-shift-close-notes" name="notes" rows="2"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api(`/logistics/shifts/${shift.id}/close`, {
+        method: 'POST',
+        body: {
+          endOdometer: bfOptional(raw.endOdometer),
+          totalDeliveries: bfNumber(raw.totalDeliveries),
+          totalDistanceKm: bfOptional(raw.totalDistanceKm),
+          cashCollected: bfOptional(raw.cashCollected),
+          notes: bfOptional(raw.notes),
+        },
+      }),
+    success: async () => {
+      showToast('Shift ditutup', 'Rekap shift tersimpan.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+function openLogResolveModal(incident) {
+  bfFormModal({
+    title: 'Selesaikan insiden',
+    kicker: 'MKT-09 · Insiden',
+    subtitle: `${incident.incidentNumber} · ${incident.title}`,
+    formId: 'log-resolve-form',
+    submitLabel: 'Selesaikan',
+    fields: `
+      <div class="form-field full">
+        <label for="log-resolve-status">Status</label>
+        <select id="log-resolve-status" name="status">${bfStatusOptions(['resolved', 'closed'], 'resolved')}</select>
+      </div>
+      <div class="form-field full">
+        <label for="log-resolve-resolution">Resolusi</label>
+        <textarea id="log-resolve-resolution" name="resolution" rows="3"></textarea>
+      </div>
+    `,
+    submit: (raw) =>
+      api(`/logistics/incidents/${incident.id}/resolve`, {
+        method: 'POST',
+        body: { status: raw.status, resolution: bfOptional(raw.resolution) },
+      }),
+    success: async () => {
+      showToast('Insiden diselesaikan', 'Penanganan insiden tercatat.');
+      await loadLogistics(true);
+    },
+  });
+}
+
+async function logRunAction(action, id) {
+  const data = await bfLogisticsData();
+  if (action === 'assign') {
+    const shipment = data.shipments.find((row) => row.id === id);
+    if (shipment) openLogAssignModal(data, shipment);
+    return;
+  }
+  if (action === 'status') {
+    const shipment = data.shipments.find((row) => row.id === id);
+    if (shipment) openLogStatusModal(shipment);
+    return;
+  }
+  if (action === 'close-shift') {
+    const shift = data.shifts.find((row) => row.id === id);
+    if (shift) openLogShiftCloseModal(shift);
+    return;
+  }
+  if (action === 'resolve-incident') {
+    const incident = data.incidents.find((row) => row.id === id);
+    if (incident) openLogResolveModal(incident);
+    return;
+  }
+  try {
+    if (action === 'cancel') {
+      await api(`/logistics/shipments/${id}/cancel`, { method: 'POST', body: {} });
+      showToast('Pengiriman dibatalkan', 'Resi ditandai batal.');
+    }
+    await loadLogistics(true);
+  } catch (error) {
+    showToast('Aksi gagal', error.message, 'error');
+  }
+}
+
 /* -------------------------------- Events ------------------------------ */
 
 function bindEvents() {
@@ -15064,6 +16153,26 @@ function bindEvents() {
     });
   }
 
+  $('#refresh-log-all')?.addEventListener('click', () => loadLogistics(true));
+  for (const [selector, open] of [
+    ['#create-log-shipment-button', openLogShipmentModal],
+    ['#create-log-driver-button', openLogDriverModal],
+    ['#create-log-vehicle-button', openLogVehicleModal],
+    ['#create-log-provider-button', openLogProviderModal],
+    ['#create-log-zone-button', openLogZoneModal],
+    ['#create-log-shift-button', openLogShiftModal],
+    ['#create-log-incident-button', openLogIncidentModal],
+    ['#create-log-tracking-button', openLogTrackingModal],
+  ]) {
+    $(selector)?.addEventListener('click', async () => {
+      try {
+        open(await bfLogisticsData());
+      } catch (error) {
+        showToast('Gagal memuat data pendukung', error.message, 'error');
+      }
+    });
+  }
+
   $('#audit-search').addEventListener(
     'input',
     debounce((event) => {
@@ -15190,6 +16299,11 @@ function bindEvents() {
       loadGovernance(true);
       return;
     }
+    const retryLog = event.target.closest('[data-log-retry]');
+    if (retryLog) {
+      loadLogistics(true);
+      return;
+    }
 
     const intAction = event.target.closest('[data-int-action]');
     if (intAction) {
@@ -15219,6 +16333,11 @@ function bindEvents() {
     const govAction = event.target.closest('[data-gov-action]');
     if (govAction) {
       void govRunAction(govAction.dataset.govAction, govAction.dataset.govId);
+      return;
+    }
+    const logAction = event.target.closest('[data-log-action]');
+    if (logAction) {
+      void logRunAction(logAction.dataset.logAction, logAction.dataset.logId);
       return;
     }
 

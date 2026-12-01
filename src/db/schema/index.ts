@@ -14,3 +14,4 @@ export * from './config';
 export * from './ai';
 export * from './analytics';
 export * from './governance';
+export * from './logistics';

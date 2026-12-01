@@ -186,6 +186,10 @@
             <svg class="icon"><use href="#i-inventory"></use></svg>
             <span>Rantai Pasok</span>
           </button>
+          <button class="nav-item" type="button" data-view="logistics">
+            <svg class="icon"><use href="#i-pos"></use></svg>
+            <span>Logistik</span>
+          </button>
           <button class="nav-item" type="button" data-view="marketing">
             <svg class="icon"><use href="#i-store"></use></svg>
             <span>Pemasaran</span>
@@ -1683,6 +1687,136 @@
               <div class="table-host" id="sc-history-table">
                 <div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div>
               </div>
+            </article>
+          </section>
+
+          <section class="view" id="view-logistics" hidden>
+            <div class="section-head">
+              <div>
+                <p class="panel-kicker">MKT-09 · Logistik, pengiriman &amp; pengemudi</p>
+                <h2>Logistik</h2>
+                <p class="section-text">Kelola penyedia logistik, zona pengiriman, pengemudi, kendaraan, pengiriman, pelacakan, shift, dan insiden pengiriman.</p>
+              </div>
+              <div class="section-actions">
+                <button class="icon-button" id="refresh-log-all" type="button" aria-label="Segarkan logistik" title="Segarkan">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card" data-tone="green">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-pos"></use></svg></span><span class="stat-trend">Pengiriman</span></div>
+                <p class="stat-label">Total pengiriman</p>
+                <p class="stat-value" id="log-stat-shipments">-</p>
+                <p class="stat-sub">Seluruh resi.</p>
+              </article>
+              <article class="stat-card" data-tone="blue">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-receipt"></use></svg></span><span class="stat-trend">Berjalan</span></div>
+                <p class="stat-label">Dalam perjalanan</p>
+                <p class="stat-value" id="log-stat-transit">-</p>
+                <p class="stat-sub">Belum diterima.</p>
+              </article>
+              <article class="stat-card" data-tone="gold">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-user"></use></svg></span><span class="stat-trend">Pengemudi</span></div>
+                <p class="stat-label">Pengemudi tersedia</p>
+                <p class="stat-value" id="log-stat-drivers">-</p>
+                <p class="stat-sub">Siap ditugaskan.</p>
+              </article>
+              <article class="stat-card" data-tone="rose">
+                <div class="stat-top"><span class="stat-icon"><svg class="icon"><use href="#i-alert"></use></svg></span><span class="stat-trend">Insiden</span></div>
+                <p class="stat-label">Insiden terbuka</p>
+                <p class="stat-value" id="log-stat-incidents">-</p>
+                <p class="stat-sub">Perlu tindakan.</p>
+              </article>
+            </div>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pengiriman</p><h3>Daftar pengiriman</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-shipment-count" hidden>0 resi</span>
+                  <button class="button button-primary button-sm" id="create-log-shipment-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pengiriman</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-shipments-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pengemudi</p><h3>Pengemudi &amp; ketersediaan</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-driver-count" hidden>0 pengemudi</span>
+                  <button class="button button-primary button-sm" id="create-log-driver-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Pengemudi</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-drivers-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Kendaraan</p><h3>Kendaraan pengemudi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-vehicle-count" hidden>0 kendaraan</span>
+                  <button class="button button-primary button-sm" id="create-log-vehicle-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Kendaraan</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-vehicles-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Penyedia</p><h3>Penyedia jasa logistik</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-provider-count" hidden>0 penyedia</span>
+                  <button class="button button-primary button-sm" id="create-log-provider-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Penyedia</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-providers-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Zona</p><h3>Zona &amp; tarif pengiriman</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-zone-count" hidden>0 zona</span>
+                  <button class="button button-primary button-sm" id="create-log-zone-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Zona</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-zones-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Shift</p><h3>Shift pengemudi</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-shift-count" hidden>0 shift</span>
+                  <button class="button button-primary button-sm" id="create-log-shift-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Shift</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-shifts-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Insiden</p><h3>Insiden pengiriman</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-incident-count" hidden>0 insiden</span>
+                  <button class="button button-primary button-sm" id="create-log-incident-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Insiden</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-incidents-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div><p class="panel-kicker">Pelacakan</p><h3>Riwayat pelacakan</h3></div>
+                <div class="panel-actions">
+                  <span class="section-badge neutral" id="log-tracking-count" hidden>0 event</span>
+                  <button class="button button-primary button-sm" id="create-log-tracking-button" type="button" hidden><svg class="icon"><use href="#i-plus"></use></svg> Event</button>
+                </div>
+              </div>
+              <div class="table-host" id="log-tracking-table"><div class="table-loading"><span class="skeleton skeleton-row"></span><span class="skeleton skeleton-row"></span></div></div>
             </article>
           </section>
 
